@@ -9,7 +9,7 @@ alerts and Positions badges are all in (section 8).
 ## 1. Principles
 
 - **One copy of the research code.** The BTCGate repo stays the source of the modules. NFIForge installs it as a
-  package (`pip install nfiforge[btcgate]`); NFIForge's `btcgate/` folders only hold the glue. A copy would drift and
+  package, pinned to one commit in `nfiforge/btcgate/package.py`; NFIForge's `btcgate/` folders only hold the glue. A copy would drift and
   the live signals would stop being the backtested code.
 - **BTCGate never knows about NFIForge or NFI.** Dependency points one way.
 - **Off means absent.** Master switch off: the package isn't imported, no worker, no routes, no menu, no badges.

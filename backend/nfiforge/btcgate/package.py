@@ -1,4 +1,4 @@
-# the btcgate package nfiforge is pinned to (its btcgate extra) against the one installed. pipx keeps an injected
+# the btcgate package nfiforge is pinned to against the one installed. pipx keeps an injected
 # package through `pipx install --force`, so `nfiforge update` asks this module (run from the new install) whether to
 # inject the new pin: `python -m nfiforge.btcgate.package` prints the spec when it's needed, nothing when not
 
@@ -6,16 +6,13 @@ from __future__ import annotations
 
 import importlib.metadata
 import json
-import re
+
+# the one place the pin lives: pypi refuses git urls in package metadata, so it isn't an extra (BTCGate 2.40.3)
+PIN = "btcgate @ git+https://github.com/baxr6/BTCGate.git@060a6e1b742a3b113059ddad3769035d71532b0f"
 
 
-def pinned() -> str | None:
-  # e.g. "btcgate @ git+https://github.com/baxr6/BTCGate.git@<commit>"
-  for requirement in importlib.metadata.requires("nfiforge") or []:
-    spec, _, marker = requirement.partition(";")
-    if re.match(r"btcgate\s*@", spec) and "btcgate" in marker:
-      return spec.strip()
-  return None
+def pinned() -> str:
+  return PIN
 
 
 def installed_commit() -> str | None:

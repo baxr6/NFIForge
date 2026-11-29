@@ -20,8 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5"]
-# btcgate worker (docs/BTCGATE.md), off unless btcgate.enabled in config.yaml; pinned to a BTCGate commit (2.40.3)
-btcgate = ["TA-Lib>=0.6", "btcgate @ git+https://github.com/baxr6/BTCGate.git@060a6e1b742a3b113059ddad3769035d71532b0f"]
+# btcgate isn't an extra: pypi refuses git urls here; the pin is in backend/nfiforge/btcgate/package.py
 
 [project.scripts]
 nfiforge = "nfiforge.__main__:main"

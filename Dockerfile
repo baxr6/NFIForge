@@ -16,7 +16,8 @@ COPY backend ./backend
 COPY --from=web /src/frontend/dist ./backend/nfiforge/web
 # btcgate is included but off unless btcgate.enabled; git only to fetch it, removed after
 RUN apt-get update && apt-get install -y --no-install-recommends git \
-  && pip install --no-cache-dir ".[btcgate]" \
+  && pip install --no-cache-dir . \
+  && pip install --no-cache-dir "TA-Lib>=0.6" "$(python -c 'from nfiforge.btcgate.package import PIN; print(PIN)')" \
   && apt-get purge -y git && apt-get autoremove -y && rm -rf /var/lib/apt/lists/* \
   && useradd -r -u 1000 nfiforge && mkdir /data && chown nfiforge /data
 USER nfiforge

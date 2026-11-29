@@ -442,9 +442,7 @@ def test_package_pin_against_installed(monkeypatch):
   from nfiforge.btcgate import package
 
   pin = "btcgate @ git+https://github.com/baxr6/BTCGate.git@new"
-  monkeypatch.setattr(
-    importlib.metadata, "requires", lambda name: ['TA-Lib>=0.6; extra == "btcgate"', f'{pin} ; extra == "btcgate"']
-  )
+  monkeypatch.setattr(package, "PIN", pin)
 
   class Dist:
     def __init__(self, text):
