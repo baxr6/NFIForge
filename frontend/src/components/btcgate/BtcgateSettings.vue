@@ -103,11 +103,11 @@ const KEYS = [
         <div class="space-y-2 text-sm">
           <label class="flex items-start gap-2" :class="auth.isAdmin ? 'cursor-pointer' : ''">
             <input v-model="coins" type="radio" value="full" class="mt-1" :disabled="!auth.isAdmin" />
-            <span><span class="text-ink">Full</span> <span class="text-dim">· about 150 coins by Binance volume, the same filters as the research. The signal ledger runs.</span></span>
+            <span><span class="text-ink">Full</span> <span class="text-dim">· about 150 coins by Binance volume, the same filters as the research. The signal ledger runs. Keeps about one CPU core busy.</span></span>
           </label>
           <label class="flex items-start gap-2" :class="auth.isAdmin ? 'cursor-pointer' : ''">
             <input v-model="coins" type="radio" value="bots" class="mt-1" :disabled="!auth.isAdmin" />
-            <span><span class="text-ink">Bots' coins</span> <span class="text-dim">· only what the connected bots can trade, plus BTC. Lighter. The signal ledger pauses (a different set of coins can't be compared).</span></span>
+            <span><span class="text-ink">Bots' coins</span> <span class="text-dim">· only what the connected bots can trade, plus BTC. The default: much lighter on CPU and memory. The signal ledger pauses (a different set of coins can't be compared).</span></span>
           </label>
           <p class="text-xs text-dim">Either way, the coin of every open trade is added, so open positions always get labels. Coins Binance has no perpetual for show "no Binance data".</p>
         </div>

@@ -134,10 +134,10 @@ on the worker; the other tags and the labels use Binance data on both.
 
 - **D1 paper trades: dropped.** No probes or `t_*` dry trades; the ledger scores every signal from the signals table.
 - **D2 coin list: a setting with two choices.**
-  - *Full* (default): nexusforge's filters exactly (Binance futures, volume / age / price / spread / range
+  - *Full*: nexusforge's filters exactly (Binance futures, volume / age / price / spread / range
     stability, ~150 coins). Needed for the side-by-side parity run and for the ledger, whose random control is drawn
     from this universe.
-  - *Bots' coins*: the union of the connected bots' whitelists (read from their API) plus BTC, mapped to Binance
+  - *Bots' coins* (default for new installs; an older settings file without the choice stays on Full): the union of the connected bots' whitelists (read from their API) plus BTC, mapped to Binance
     symbols (e.g. 1000-prefixed coins). Lighter, and covers exactly what the bots can trade. Coins with no Binance
     perpetual show "no data". The ledger pauses in this mode (different universe = not comparable).
   - Both modes add the coin of every open trade (NFIForge shares the bots' whitelists and open trades with the
