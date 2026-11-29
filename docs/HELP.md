@@ -397,8 +397,8 @@ Coins match across exchanges, so `1000PEPE` matches `PEPE`.
 
   | option | coins | signal ledger |
   |---|---|---|
-  | Full | about 150 by Binance volume | runs |
-  | Bots' coins | only what your bots can trade, plus BTC | pauses; lighter on memory |
+  | Bots' coins (default) | only what your bots can trade, plus BTC | pauses; much lighter on CPU and memory |
+  | Full | about 150 by Binance volume | runs; keeps about one CPU core busy |
 
 - **Alerts.** Per alert type, choose phone push and/or Telegram, and set the coin list and the cooldown.
 - **Book.** An optional alert for when the likely swing goes above a dollar limit, or when 6+ trades behave like fewer

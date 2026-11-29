@@ -43,7 +43,13 @@ TF_MS = {"5m": 300_000, "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d":
 KEEP = BTCGateEngine.STARTUP + 100  # candles kept per coin and timeframe
 EMPTY = pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
 # first start: the ledger on, nothing that needs other bots (the settings page comes later)
-FIRST_SETTINGS = {"ledger": {"test_signals": True}, "probes": {"enabled": False}, "book": {"enabled": False}}
+# new installs watch the bots' coins: full (~150 coins) keeps a core busy, too much for a small vps
+FIRST_SETTINGS = {
+  "coins": "bots",
+  "ledger": {"test_signals": True},
+  "probes": {"enabled": False},
+  "book": {"enabled": False},
+}
 FIRST_SECRET = {"flow": {"coinalyze_api_key": ""}}  # direction label; paste the key, restart nfiforge
 # coin list = nexusforge's pairlist on binance: top 200 by volume, then age / price / spread / range filters, top 150
 CANDIDATES, COINS, MIN_DAYS, LOW_PRICE, MAX_SPREAD = 200, 150, 60, 0.003, 0.005
@@ -392,7 +398,8 @@ class Worker:
     self.scan_on, self.recovery_hour = scan.get("enabled", True), scan.get("recovery_hour_utc", 22)
     self.settings["scanner"] = {**scan, "enabled": False}
     self.scan_busy, self.scan_t, self.rec_t = False, 0.0, 0.0
-    # nfiforge's own key: "full" = nexusforge's pairlist, "bots" = the bots' coins (the ledger pauses: other universe)
+    # nfiforge's own key: "full" = nexusforge's pairlist, "bots" = the bots' coins (the ledger pauses: other universe).
+    # a file without the key is from before bots became the first setting: it stays full
     self.mode = "bots" if self.settings.pop("coins", "full") == "bots" else "full"
     if self.mode == "bots":
       self.settings.setdefault("ledger", {})["test_signals"] = False

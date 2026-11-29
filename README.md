@@ -247,8 +247,8 @@ loop time on **Server** after turning it on.
 
 [BTCGate](docs/BTCGATE.md) labels the market for every coin: turbulence, trend, fast volume and open interest spikes,
 announcement locks, token unlocks, the chance of a big move, plus a ledger that scores its signals. In NFIForge it runs
-as a worker process of its own on Binance futures data (about 150 coins picked by volume), separate from the bots. Off
-by default; when off nothing of it is loaded.
+as a worker process of its own on Binance futures data (the bots' coins, or about 150 coins picked by volume),
+separate from the bots. Off by default; when off nothing of it is loaded.
 
 1. pipx installs only, once (kept through NFIForge updates; the Docker image already includes it):
    `pipx inject nfiforge TA-Lib 'btcgate @ git+https://github.com/baxr6/BTCGate.git@99251a4f22a1a6ca9eb8deadcac6794671d81df5'`

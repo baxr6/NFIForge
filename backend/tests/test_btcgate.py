@@ -224,6 +224,8 @@ def test_coin_list_modes_add_open_trades(tmp_path):
   from nfiforge.btcgate.worker import Worker
 
   perps = {symbol: {} for symbol in ["BTC/USDT:USDT", "ETH/USDT:USDT", "SOL/USDT:USDT", "KAITO/USDT:USDT"]}
+  assert Worker(tmp_path).mode == "bots"  # new install
+  (tmp_path / "btcgate.json").write_text(json.dumps({"ledger": {"test_signals": True}}))  # older file: no key
   worker = Worker(tmp_path)
   assert worker.mode == "full" and worker.settings["ledger"]["test_signals"] is True
   worker.perps, worker.picked = perps, ["BTC/USDT:USDT", "ETH/USDT:USDT"]
