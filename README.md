@@ -215,8 +215,9 @@ Each action shows what will be sent first. On a live bot (`dry_run: false`, aske
 to be typed to confirm. Actions are sent once, never retried, and logged under **Notifications → actions**.
 
 On NFI bots an add can be given a grind level: NFI then counts it in that level and sells it at that level's target.
-Adds need a stake. Exits can't pick a grind level (freqtrade tags every manual exit `force_exit`), so a partial exit
-isn't counted against an open grind level.
+Adds need a stake. An exit can sell the coins of one open grind level (picked from a list of the levels still holding
+coins), but freqtrade tags every manual exit `force_exit`, so NFI doesn't count it as that level's exit and may still
+sell the level again at its own target.
 
 ## Bot control
 

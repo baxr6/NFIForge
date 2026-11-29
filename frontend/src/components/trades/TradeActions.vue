@@ -4,6 +4,7 @@ import ConfirmStep from "@/components/trades/ConfirmStep.vue"
 import EntryForm from "@/components/trades/EntryForm.vue"
 import PriceBox from "@/components/trades/PriceBox.vue"
 import { money } from "@/lib/format"
+import { openGrinds } from "@/lib/risk"
 import { tradeAction, useTradeAccess } from "@/lib/tradeActions"
 import { filledOrders, type Trade } from "@/lib/trades"
 import { useLive } from "@/stores/live"
@@ -25,24 +26,38 @@ const ordertype = ref<"" | "market" | "limit">("")
 const price = ref<number | null>(null)
 const now = ref<number | null>(null)  // live exchange price, from the price box
 const exitStep = ref<"form" | "check">("form")
-const amount = computed(() => (shownTrade.value.amount ?? 0) * Math.min(part.value, 100) / 100)
+// or one open grind level's coins, picked from the list (part then shows its share)
+const grind = ref("")
+const grinds = computed(() => (isNfi.value ? openGrinds(shownTrade.value) : []))
+const picked = computed(() => grinds.value.find((held) => held.level === grind.value))
+const amount = computed(() => Math.min(picked.value?.amount ?? Infinity, (shownTrade.value.amount ?? 0) * Math.min(part.value, 100) / 100))
+function pickGrind(level: string) {
+  const held = grinds.value.find((open) => open.level === level)
+  if (!held || grind.value === level) { grind.value = ""; part.value = 100; return }
+  grind.value = level
+  part.value = Math.min(100, +(100 * held.amount / (shownTrade.value.amount || 1)).toPrecision(4))
+}
+function pickPart(percent: number) { grind.value = ""; part.value = percent }
 const orderDefault = computed(() => live.bots[props.bot]?.config?.order_types?.force_exit ?? live.bots[props.bot]?.config?.order_types?.exit ?? "bot default")
 // nfi v4 grind levels with an open entry: a manual part exit isn't counted against them
 const grindOpen = computed(() => isNfi.value && filledOrders(shownTrade.value).some((order) => /^(grind_\d|buyback_1|rebuy)_entry$/.test(order.ft_order_tag ?? "")))
 
-function choose(option: Pick) { pick.value = pick.value === option ? "" : option; sent.value = ""; exitStep.value = "form"; part.value = 100; price.value = null; ordertype.value = "" }
+function choose(option: Pick) { pick.value = pick.value === option ? "" : option; sent.value = ""; exitStep.value = "form"; part.value = 100; grind.value = ""; price.value = null; ordertype.value = "" }
 function done(msg: string) { pick.value = ""; sent.value = msg }
 
 const exitLines = computed(() => [
-  part.value >= 100 ? `exit all of ${shownTrade.value.pair} (#${shownTrade.value.trade_id})` : `exit ${part.value}% of ${shownTrade.value.pair}: ${+amount.value.toPrecision(6)} of ${+(shownTrade.value.amount ?? 0).toPrecision(6)} ${coin.value}`,
+  picked.value ? `exit ${picked.value.level} of ${shownTrade.value.pair}: ${+amount.value.toPrecision(6)} of ${+(shownTrade.value.amount ?? 0).toPrecision(6)} ${coin.value}, bought at ${+picked.value.price.toPrecision(6)}`
+    : part.value >= 100 ? `exit all of ${shownTrade.value.pair} (#${shownTrade.value.trade_id})` : `exit ${part.value}% of ${shownTrade.value.pair}: ${+amount.value.toPrecision(6)} of ${+(shownTrade.value.amount ?? 0).toPrecision(6)} ${coin.value}`,
   `worth about ${money(amount.value * (now.value ?? shownTrade.value.current_rate ?? 0))} at ${+(now.value ?? shownTrade.value.current_rate ?? 0).toPrecision(6)}`,
   `order ${ordertype.value || `${orderDefault.value} (bot default)`}${price.value ? ` at ${price.value}` : ""}`,
 ])
-const exitWarn = computed(() => (part.value < 100 && grindOpen.value
+const exitWarn = computed(() => (picked.value
+  ? `NFI won't count this as a ${picked.value.level} exit (the order is tagged force_exit): it still sees the level open and may sell it again later at its own target.`
+  : part.value < 100 && grindOpen.value
   ? "NFI won't count this as a grind exit: an open grind level may still be sold again later at its own target."
   : ""))
 async function sendExit(confirm: string) {
-  const body = { tradeid: shownTrade.value.trade_id, confirm, amount: part.value < 100 ? amount.value : null, ordertype: ordertype.value || null, price: price.value || null }
+  const body = { tradeid: shownTrade.value.trade_id, confirm, amount: picked.value || part.value < 100 ? amount.value : null, ordertype: ordertype.value || null, price: price.value || null }
   const result = await tradeAction(props.bot, "exit", body)
   if (result.ok) done(`exit sent for ${shownTrade.value.pair}`)
   return result
@@ -83,8 +98,12 @@ const inp = "mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 tex
       <div v-if="exitStep === 'form'" class="space-y-3 text-sm">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-dim">how much</span>
-          <button v-for="percent in [25, 50, 75, 100]" :key="percent" :class="[btn, part === percent ? 'border-brand-b text-ink' : 'border-line text-dim hover:text-ink']" @click="part = percent">{{ percent === 100 ? "all" : `${percent}%` }}</button>
-          <input v-model.number="part" type="number" min="1" max="100" class="w-20 rounded-md bg-raised border border-line px-2 py-1 text-ink num" /><span class="text-dim">%</span>
+          <button v-for="percent in [25, 50, 75, 100]" :key="percent" :class="[btn, part === percent ? 'border-brand-b text-ink' : 'border-line text-dim hover:text-ink']" @click="pickPart(percent)">{{ percent === 100 ? "all" : `${percent}%` }}</button>
+          <input v-model.number="part" type="number" @input="grind = ''" min="1" max="100" class="w-20 rounded-md bg-raised border border-line px-2 py-1 text-ink num" /><span class="text-dim">%</span>
+        </div>
+        <div v-if="grinds.length" class="flex flex-wrap items-center gap-2">
+          <span class="text-dim">or one grind</span>
+          <button v-for="held in grinds" :key="held.level" :class="[btn, grind === held.level ? 'border-brand-b text-ink' : 'border-line text-dim hover:text-ink']" @click="pickGrind(held.level)">{{ held.level }} · {{ +held.amount.toPrecision(4) }} {{ coin }} @ {{ +held.price.toPrecision(5) }}</button>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="text-dim">Order type
