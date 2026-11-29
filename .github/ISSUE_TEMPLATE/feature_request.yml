@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for something NFIForge should show or do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to see or do
+      description: The problem first, then the idea. What do you do today instead?
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Which page
+      placeholder: Trading, Positions, Signal Radar, ...
