@@ -117,7 +117,7 @@ class AppConfig(BaseModel):
   write_actions: bool = False  # master switch for trade actions; each bot also needs trading: true
   # where admins may add / edit / remove bots: "local" (this machine), "network" (any device), "off"
   bot_editing: Literal["local", "network", "off"] = "local"
-  update_check: bool = True  # once a day, asks github if a newer release is out
+  update_check: bool = True  # every 6 hours, asks github if a newer release is out
   data_dir: str = "./data"
   poll: PollIntervals = Field(default_factory=PollIntervals)
   bots: list[BotConfig] = Field(default_factory=list)  # more can be added from Settings

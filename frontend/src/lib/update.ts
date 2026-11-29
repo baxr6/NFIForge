@@ -1,6 +1,6 @@
 import { ref } from "vue"
 
-// newer release notice for admins (the backend asks github at most once a day); shown in the sidebar and as a dot on
+// newer release notice for admins (the backend asks github at most every 6 hours); shown in the sidebar and as a dot on
 // the phone tab bar's More
 export const update = ref<{ latest: string; url: string; how: string } | null>(null)
 let timer = 0
@@ -16,5 +16,5 @@ export function watchUpdates(on: boolean) {
   update.value = null
   if (!on) return
   check()
-  timer = window.setInterval(check, 6 * 3600 * 1000)
+  timer = window.setInterval(check, 3600 * 1000)
 }
