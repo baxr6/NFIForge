@@ -1,11 +1,13 @@
 name: release
 # push a tag like v0.2.0: checks it matches the code's version, publishes the docker image, creates the github release
+# and uploads the wheel to pypi
 on:
   push:
     tags: ["v*"]
 permissions:
   contents: write
   packages: write
+  id-token: write  # pypi trusted publishing
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -42,3 +44,6 @@ jobs:
       - name: github release
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: gh release create "${GITHUB_REF_NAME}" --title "NFIForge ${GITHUB_REF_NAME}" --notes-file notes.md dist/*.whl
+      # pypi trusted publisher: baxr6/NFIForge, workflow release.yml, no environment
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with: {packages-dir: dist/}
