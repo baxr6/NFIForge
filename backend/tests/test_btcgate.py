@@ -434,3 +434,61 @@ def test_scanner_first_run_quiet_then_new_coins_alert_once(tmp_path):
   assert feed.pairlist() == ["SOL/USDT:USDT"] and "(LSK|STX)/.*" in feed.blacklist()
   worker.last_books = {"Live": {"n": 0}}
   assert "Live" in feed.book_report() and "no open trades" in feed.book_report()
+
+
+def test_package_pin_against_installed(monkeypatch):
+  import importlib.metadata
+
+  from nfiforge.btcgate import package
+
+  pin = "btcgate @ git+https://github.com/baxr6/BTCGate.git@new"
+  monkeypatch.setattr(
+    importlib.metadata, "requires", lambda name: ['TA-Lib>=0.6; extra == "btcgate"', f'{pin} ; extra == "btcgate"']
+  )
+
+  class Dist:
+    def __init__(self, text):
+      self.text = text
+
+    def read_text(self, name):
+      return self.text
+
+  def installed(text):
+    monkeypatch.setattr(importlib.metadata, "distribution", lambda name: Dist(text))
+
+  assert package.pinned() == pin and package.install_command() == f"pipx inject --force nfiforge TA-Lib '{pin}'"
+  installed('{"vcs_info": {"commit_id": "old"}}')
+  assert package.stale()
+  installed('{"vcs_info": {"commit_id": "new"}}')
+  assert not package.stale()
+  installed('{"url": "file:///src/btcgate", "dir_info": {"editable": true}}')  # a local btcgate is left alone
+  assert not package.stale()
+
+
+def test_update_injects_the_new_pin(monkeypatch):
+  from nfiforge import setup
+
+  calls = []
+
+  def run(command, **kwargs):
+    calls.append(command)
+    out = "btcgate @ git+https://x/BTCGate.git@abcdef123" if "nfiforge.btcgate.package" in command else ""
+    return type("Done", (), {"stdout": out, "returncode": 0})()
+
+  monkeypatch.setattr(setup.subprocess, "run", run)
+  assert setup.sync_btcgate("pipx")
+  assert calls[-1] == [
+    "pipx",
+    "inject",
+    "--force",
+    "nfiforge",
+    "TA-Lib",
+    "btcgate @ git+https://x/BTCGate.git@abcdef123",
+  ]
+  calls.clear()
+  monkeypatch.setattr(
+    setup.subprocess,
+    "run",
+    lambda command, **kwargs: calls.append(command) or type("Done", (), {"stdout": "", "returncode": 0})(),
+  )
+  assert not setup.sync_btcgate("pipx") and len(calls) == 1  # up to date: nothing injected

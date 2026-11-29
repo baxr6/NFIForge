@@ -123,6 +123,10 @@ const DAYS_NEEDED = 20
       </div>
     </div>
 
+    <div v-if="status?.stale" class="panel p-3 text-sm space-y-1 mb-3">
+      <div class="text-warn">The btcgate package is older than this NFIForge expects. Run <span class="num text-ink">nfiforge update</span>, or this, then restart NFIForge:</div>
+      <div class="num text-ink break-all">{{ status.install }}</div>
+    </div>
     <div v-if="off" class="panel p-4 text-sm text-dim">BTCGate is off. Set <span class="num text-ink">btcgate: enabled: true</span> in config.yaml and restart NFIForge.</div>
     <div v-else-if="status && !status.installed" class="panel p-4 text-sm space-y-2">
       <div>BTCGate is on but its package isn't installed. Install it, then restart NFIForge:</div>

@@ -211,6 +211,8 @@ def update() -> None:
   latest = str(release.get("tag_name", "")).lstrip("v")
   if not newer(latest, __version__):
     print(f"✓ up to date ({__version__})")
+    if sync_btcgate(pipx):
+      restart()
     return
   wheel = next((a for a in release.get("assets", []) if a.get("name", "").endswith(".whl")), None)
   if not wheel:
@@ -229,6 +231,27 @@ def update() -> None:
     if subprocess.run([pipx, "install", "--force", str(path)], check=False).returncode:
       sys.exit("pipx install failed (see above)")
   print(f"✓ installed {latest}")
+  sync_btcgate(pipx)
+  restart()
+
+
+def sync_btcgate(pipx: str) -> bool:
+  # pipx keeps an injected btcgate through the reinstall: the new install says which btcgate it pins, inject that one
+  found = subprocess.run(
+    [sys.executable, "-m", "nfiforge.btcgate.package"], capture_output=True, text=True, check=False
+  )
+  spec = found.stdout.strip()
+  if not spec:
+    return False
+  print(f"updating btcgate to {spec.rsplit('@', 1)[-1][:7]}")
+  if subprocess.run([pipx, "inject", "--force", "nfiforge", "TA-Lib", spec], check=False).returncode:
+    print(f"! btcgate update failed (see above); run: pipx inject --force nfiforge TA-Lib '{spec}'")
+    return False
+  print("✓ btcgate updated")
+  return True
+
+
+def restart() -> None:
   if UNIT.exists() and shutil.which("systemctl"):
     if _systemctl("restart", "nfiforge"):
       print("✓ service restarted")

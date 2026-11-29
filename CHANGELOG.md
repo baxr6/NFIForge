@@ -3,6 +3,13 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## 1.1.9 (2026-11-29)
+
+- pipx: `nfiforge update` now also updates an injected BTCGate to the version the release pins (pipx kept the old one).
+  It reads the pin from the new install, so updating from 1.1.8 runs the old update first: run `nfiforge update` once
+  more afterwards and it updates BTCGate and restarts
+- BTCGate page: a note with the exact command when the installed BTCGate is older than this NFIForge pins
+
 ## 1.1.8 (2026-11-29)
 
 - BTCGate 2.40.3: the worker uses far less CPU (about 25 % of one core instead of 67 % on the Full list of ~150

@@ -11,11 +11,11 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
+from nfiforge.btcgate import package
 from nfiforge.workerproc import WorkerProcess, read_json
 
 log = logging.getLogger(__name__)
 
-INSTALL = "pipx inject nfiforge TA-Lib 'btcgate @ git+https://github.com/baxr6/BTCGate.git@060a6e1b742a3b113059ddad3769035d71532b0f'"
 
 __all__ = ["Supervisor", "read_json"]
 
@@ -31,12 +31,15 @@ class Supervisor(WorkerProcess):
     super().__init__("btcgate", "nfiforge.btcgate.worker", folder, memory_mb)
     self.on_signal, self.bot_coins = on_signal, bot_coins
     self.installed = importlib.util.find_spec("btcgate") is not None
+    self.stale = self.installed and package.stale()  # older than the pin: `nfiforge update` fixes it
 
   async def start(self) -> None:
     self.folder.mkdir(parents=True, exist_ok=True)
     if not self.installed:
-      log.warning(f"btcgate is on but the btcgate package isn't installed: {INSTALL}")
+      log.warning(f"btcgate is on but the btcgate package isn't installed: {package.install_command()}")
       return
+    if self.stale:
+      log.warning(f"btcgate is older than this NFIForge pins, run `nfiforge update` or: {package.install_command()}")
     await super().start()
     if self.on_signal:
       self.tasks.append(asyncio.create_task(self._follow(), name="btcgate-signals"))
@@ -69,5 +72,6 @@ class Supervisor(WorkerProcess):
 
   def status(self) -> dict:
     worker = read_json(self.folder / "status.json")
-    out = {"installed": self.installed, "install": None if self.installed else INSTALL, "memory_mb": self.memory_mb}
+    command = package.install_command() if not self.installed or self.stale else None
+    out = {"installed": self.installed, "stale": self.stale, "install": command, "memory_mb": self.memory_mb}
     return out | self.state | {"worker": worker}
