@@ -86,6 +86,12 @@ itself.
 
 Sign-ins last 30 days. After 5 failed sign-ins from one address in 5 minutes, that address has to wait.
 
+**Audit log** (Settings → Audit log, admins): every change made through NFIForge, with when, who, the result and the
+address it came from. That covers sign-ins (failed ones too), users, bots, settings, share links, trade actions and
+bot control, and the account commands run on the server (`nfiforge user ...`, shown as "command line"). Passwords are
+never recorded. The same change repeated within 2 minutes (settings save as you type) is one row with a count. Rows
+are kept 180 days.
+
 ## Bots
 
 **Add a bot:** Manage Bots → **+ add bot**. Enter the name, API address, username and password, press **Test**, then

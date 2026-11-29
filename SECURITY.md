@@ -31,6 +31,9 @@ Only the latest release gets fixes. Update with `./install.sh --update` (Docker)
 - Adding a bot from the UI sends its password to NFIForge: by default only allowed from the machine itself
   (`bot_editing`).
 - Failed sign-ins are limited to 5 per 5 minutes per address.
+- Every change made through NFIForge (sign-ins, users, bots, settings, share links, trade actions) goes into an
+  audit log admins can read in Settings, with who and from which address. Request bodies, and so passwords, are never
+  recorded.
 - Share links are the only pages that open without an account. Their answer is built from percentages, counts and
   times only (a test fails on any amount), the code is 256 random bits of which only a hash is stored, and each
   address gets 60 requests a minute.

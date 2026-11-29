@@ -13,6 +13,8 @@ from nfiforge.auth import PAIR_MINUTES, ROLES, hash_password, new_secret, passwo
 from nfiforge.setup import reachable, serve_urls
 from nfiforge.store import Store
 
+CLI = "command line"  # who the audit log names for these commands
+
 
 def _password() -> str:
   password = os.environ.get("NFIFORGE_PASSWORD")
@@ -40,6 +42,7 @@ def add_user(db: Store, name: str, role: str) -> None:
   if db.user_by_name(name):
     sys.exit(f"{name} already exists")
   db.add_user(name, hash_password(_password()), role)
+  db.add_audit(CLI, "local", "add user", f"{name} ({role})")
   print(f"added {name} ({role})")
 
 
@@ -49,6 +52,7 @@ def run(args, config) -> None:
     user = _user(db, args.username)
     code, code_hash = new_secret()
     db.add_pair(code_hash, user["id"], PAIR_MINUTES)
+    db.add_audit(CLI, "local", "make phone sign-in code", user["username"])
     if not args.link:
       print(code)
       return
@@ -71,10 +75,12 @@ def run(args, config) -> None:
     user = _user(db, args.username)
     db.update_user(user["id"], pw=hash_password(_password()))
     db.end_sessions(user["id"])
+    db.add_audit(CLI, "local", "set user's password", user["username"])
     print(f"password changed for {args.username}; signed out everywhere")
   elif args.action == "remove":
     user = _user(db, args.username)
     if user["role"] == "admin" and db.admins() <= 1:
       sys.exit("there must be at least one admin")
     db.delete_user(user["id"])
+    db.add_audit(CLI, "local", "remove user", user["username"])
     print(f"removed {args.username}")

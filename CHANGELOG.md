@@ -9,6 +9,9 @@ Update an install with `./install.sh --update`.
   `secret.key` (kept out of `data/` and `backups/`). Docker: `./install.sh --update` makes the key, mounts it and
   encrypts the passwords already in `.env`. pipx: the key is made next to `config.yaml` and plain passwords there are
   encrypted on the next start. Plain passwords keep working
+- Audit log (Settings → Audit log, admins): every change made through NFIForge, with who, when, the result and the
+  address. Sign-ins (failed ones too), users, bots, settings, share links, trade actions, bot control and the
+  `nfiforge user` commands. Passwords are never recorded
 
 ## 1.1.11 (2026-11-29)
 

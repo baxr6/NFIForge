@@ -1,5 +1,5 @@
 # nfiforge's own sqlite file: equity snapshots (freqtrade keeps no equity history), notifications, server history,
-# and accounts (users with password hashes, sessions and pairing codes stored only as hashes)
+# accounts (users with password hashes, sessions and pairing codes stored only as hashes) and the audit log
 
 from __future__ import annotations
 
@@ -53,7 +53,11 @@ class Store:
     # share links (share.py): only a hash of the code is kept
     "CREATE TABLE shares (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT, bots TEXT, opts TEXT,"
     " created REAL, expires REAL, last_seen REAL, opens INTEGER DEFAULT 0)",
+    # audit log: who changed what, from where (never a request body, so no passwords)
+    "CREATE TABLE audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, user TEXT, ip TEXT, action TEXT, target TEXT,"
+    " status INTEGER, count INTEGER DEFAULT 1)",
   ]
+  AUDIT_COLS = ("id", "ts", "user", "ip", "action", "target", "status", "count")
   SERVER_DAYS = 30
   NOTE_COLS = ("id", "ts", "bot", "kind", "level", "key", "title", "detail", "cleared")
 
@@ -98,6 +102,40 @@ class Store:
       {"ts": timestamp, "wallet": wallet, "open_pnl": open_pnl, "equity": wallet + open_pnl}
       for timestamp, wallet, open_pnl in rows
     ]
+
+  # ---------------------------------------------------------------------------
+  # AUDIT LOG: kept as long as notifications; the same change repeated within 2 minutes (settings save as you type)
+  # is one row with a count
+  # ---------------------------------------------------------------------------
+  def add_audit(self, user: str, ip: str, action: str, target: str = "", status: int = 200) -> None:
+    connection = self._connect()
+    try:
+      now = time.time()
+      last = connection.execute(
+        "SELECT id, ts, user, ip, action, target, status FROM audit ORDER BY id DESC LIMIT 1"
+      ).fetchone()
+      if last and last[2:] == (user, ip, action, target, status) and now - last[1] < 120:
+        connection.execute("UPDATE audit SET ts = ?, count = count + 1 WHERE id = ?", (now, last[0]))
+      else:
+        connection.execute(
+          "INSERT INTO audit (ts, user, ip, action, target, status) VALUES (?, ?, ?, ?, ?, ?)",
+          (now, user, ip, action, target, status),
+        )
+      connection.execute("DELETE FROM audit WHERE ts < ?", (now - self.keep_days * 86400,))
+      connection.commit()
+    finally:
+      connection.close()
+
+  def audit(self, before: float | None = None, limit: int = 200) -> list[dict]:
+    connection = self._connect()
+    try:
+      rows = connection.execute(
+        f"SELECT {', '.join(self.AUDIT_COLS)} FROM audit WHERE ts < ? ORDER BY ts DESC LIMIT ?",
+        (before or time.time() + 1, limit),
+      ).fetchall()
+    finally:
+      connection.close()
+    return [dict(zip(self.AUDIT_COLS, row, strict=True)) for row in rows]
 
   # ---------------------------------------------------------------------------
   # NOTIFICATIONS: alerts (raised / cleared) and trade events; read marker in meta

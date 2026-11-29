@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue"
 import AccountSection from "@/components/settings/AccountSection.vue"
+import AuditSection from "@/components/settings/AuditSection.vue"
 import OrderflowSection from "@/components/settings/OrderflowSection.vue"
 import PhoneAlerts from "@/components/settings/PhoneAlerts.vue"
 import SharesSection from "@/components/settings/SharesSection.vue"
@@ -45,6 +46,7 @@ function num(value: string) {
     <PhoneAlerts />
     <UsersSection v-if="auth.isAdmin" />
     <SharesSection v-if="auth.isAdmin" />
+    <AuditSection v-if="auth.isAdmin" />
 
     <fieldset v-if="settings.s" :disabled="!auth.isAdmin" class="space-y-4 disabled:opacity-70">
       <section class="panel p-4">
