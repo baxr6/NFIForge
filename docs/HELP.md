@@ -438,8 +438,8 @@ when the release pins a newer one; the BTCGate page shows a note with the comman
 
 | install | config | data |
 |---|---|---|
-| pipx | `~/.config/nfiforge/config.yaml` | `~/.local/share/nfiforge/` |
-| Docker | `~/nfiforge/config.yaml` and `.env` | `~/nfiforge/data/` (backups in `~/nfiforge/backups/`) |
+| pipx | `~/.config/nfiforge/config.yaml` and `secret.key` | `~/.local/share/nfiforge/` |
+| Docker | `~/nfiforge/config.yaml`, `.env` and `secret.key` | `~/nfiforge/data/` (backups in `~/nfiforge/backups/`) |
 
 The data folder holds:
 
@@ -452,7 +452,8 @@ The data folder holds:
 | `btcgate/` | BTCGate's settings, keys, databases and worker log |
 
 `config.yaml`, `.env`, `bots.json` and `btcgate/btcgate_secret.json` hold passwords and keys: keep them owner-only and
-out of git.
+out of git. The bots' passwords in them are encrypted with `secret.key`, which is kept out of the data folder and
+backups: back it up on its own, or type the passwords in again if it is lost.
 
 SQLite databases are in WAL mode. To back one up while NFIForge runs, copy its `-wal` and `-shm` files with it, or stop
 NFIForge first.

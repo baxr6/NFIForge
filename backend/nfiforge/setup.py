@@ -16,7 +16,7 @@ import httpx
 import psutil
 import yaml
 
-from nfiforge import REPO, __version__
+from nfiforge import REPO, __version__, vault
 from nfiforge.config import DATA_HOME, AppConfig, load_config
 from nfiforge.updates import newer
 
@@ -137,10 +137,14 @@ def init(config_path: str) -> None:
       "bots": ask_bots(),
     }
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    # owner-only: it holds the bots' api passwords
+    if vault.can_encrypt():
+      for bot in raw["bots"]:
+        bot["password"] = vault.encrypt(bot["password"])
+    # owner-only: it holds the bots' api passwords (encrypted with the key next to it)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-      f.write("# NFIForge config (written by nfiforge init). Holds the bots' api passwords: keep it owner-only.\n")
+      f.write("# NFIForge config (written by nfiforge init). Bot passwords are encrypted with secret.key: keep both\n")
+      f.write("# owner-only, and back the key up on its own.\n")
       yaml.safe_dump(raw, f, sort_keys=False)
     os.chmod(path, 0o600)
     print(f"✓ wrote {path}")

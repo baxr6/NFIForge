@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator, model_validator
+
+from nfiforge import vault
+
+log = logging.getLogger(__name__)
 
 # a pipx install keeps its files in the usual per-user places; docker passes --config /config/config.yaml
 CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nfiforge"
@@ -69,6 +75,7 @@ class BotConfig(BaseModel):
       self.password = env
     if not self.password:
       raise ValueError("needs password_env (preferred) or password")
+    self.password = vault.decrypt(self.password)  # plain ones pass through
     return self
 
 
@@ -148,3 +155,40 @@ def load_config(path: str | Path) -> AppConfig:
       lines = [f"  - {'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in errors()]
       raise ConfigError(f"{path} has problems:\n" + "\n".join(lines)) from e
     raise ConfigError(f"{path}: {e}") from e
+
+
+def encrypt_inline_passwords(path: str | Path) -> int:
+  # plain `password:` lines in config.yaml become enc:... in place (comments and layout kept); a read-only file
+  # (docker mounts it so, and uses .env) or no key is left alone. returns how many were encrypted
+  path = Path(path)
+  try:
+    text = path.read_text()
+    bots = (yaml.safe_load(text) or {}).get("bots") or []
+  except (OSError, yaml.YAMLError):
+    return 0
+  plain = {bot["password"] for bot in bots if isinstance(bot, dict) and isinstance(bot.get("password"), str)}
+  plain = {value for value in plain if value and not vault.encrypted(value)}
+  if not plain or not os.access(path, os.W_OK) or not vault.can_encrypt():
+    return 0
+  count = 0
+
+  def swap(match: re.Match) -> str:
+    nonlocal count
+    try:
+      value = yaml.safe_load(match[2])
+    except yaml.YAMLError:
+      return match[0]
+    if value not in plain:
+      return match[0]
+    count += 1
+    return f"{match[1]}password: {vault.encrypt(value)}"
+
+  text = re.sub(r"^(\s*(?:-\s+)?)password:[ \t]*(\S.*?)[ \t]*$", swap, text, flags=re.M)
+  if count:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".config.")
+    with os.fdopen(fd, "w") as f:
+      f.write(text)
+    os.chmod(tmp, path.stat().st_mode & 0o777)
+    os.replace(tmp, path)
+    log.info(f"encrypted {count} bot password(s) in {path} (key: {vault.key_path()})")
+  return count

@@ -20,6 +20,14 @@ def _free_port() -> int:
   return port
 
 
+@pytest.fixture(autouse=True)
+def key_file(tmp_path, monkeypatch):
+  # every test gets its own bot-password key, never the real ~/.config/nfiforge/secret.key
+  path = tmp_path / "secret.key"
+  monkeypatch.setenv("NFIFORGE_KEY_FILE", str(path))
+  return path
+
+
 @pytest.fixture
 def fake():
   app = make_fake()

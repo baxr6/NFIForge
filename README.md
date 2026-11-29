@@ -91,8 +91,8 @@ The installer asks, one question at a time:
 4. each bot's api url, username and password (every login is tested before saving)
 5. the first admin account (the login for the dashboard itself)
 
-It writes `config.yaml`, an owner-only `.env` for the passwords and a `docker-compose.yml` in `~/nfiforge`, and
-starts the container. Keep the `NFIForge` folder: updates run from it.
+It writes `config.yaml`, an owner-only `.env` with the passwords encrypted, the `secret.key` that unlocks them and a
+`docker-compose.yml` in `~/nfiforge`, and starts the container. Keep the `NFIForge` folder: updates run from it.
 
 ### 2b. pipx (no Docker)
 
@@ -105,7 +105,7 @@ The same wheel is also under **Assets** on each [GitHub release](https://github.
 (`pipx install ./nfiforge-*.whl`).
 
 `init` asks the same questions as the Docker installer, writes `~/.config/nfiforge/config.yaml` (owner-only: it holds
-the bots' api passwords), makes the first admin and offers to start NFIForge now and at every boot as a systemd user
+the bots' api passwords, encrypted with `secret.key` next to it), makes the first admin and offers to start NFIForge now and at every boot as a systemd user
 service. Data goes to `~/.local/share/nfiforge`.
 
 - run by hand: `nfiforge` · service: `nfiforge service install | remove | status`, logs `journalctl --user -u nfiforge -f`
@@ -144,7 +144,7 @@ cd NFIForge && ./install.sh --add-bot
 Asks for the bot's name, api url, username and password, tests the login, adds it to `config.yaml` and `.env`
 (old copies go to `~/nfiforge/backups/<date>-add-bot`) and restarts NFIForge. If NFIForge won't start with the new
 bot, the old files are put back. By hand: add an entry under `bots:` in `config.yaml`, its password to `.env` as the
-`password_env` name, then `docker compose up -d --force-recreate` in `~/nfiforge`.
+`password_env` name (plain is fine: it still works), then `docker compose up -d --force-recreate` in `~/nfiforge`.
 
 ## Open it on a phone
 
@@ -184,9 +184,15 @@ messages; the signing key is `vapid.pem` in the data folder.
   (Caddy, nginx) in front and keep NFIForge on 127.0.0.1; cookies are then marked Secure.
 - The container is read-only, drops all Linux capabilities and sees only `/proc`, `/sys/fs/cgroup` and the size of
   the root disk from the host: no Docker socket, no host files.
-- The bots' api logins in `.env` are the same ones FreqUI uses: NFIForge only trades on a bot when `write_actions` is
-  on and that bot's own `trading` switch is on, but anyone who reads `.env` can trade through freqtrade directly. Keep it owner-only (the installer does), and give freqtrade's api server its own
-  password rather than an exchange or system one.
+- The bots' api logins are the same ones FreqUI uses: NFIForge only trades on a bot when `write_actions` is on and that
+  bot's own `trading` switch is on, but anyone with a login can trade through freqtrade directly. Give freqtrade's api
+  server its own password rather than an exchange or system one.
+- Those passwords are stored encrypted (AES-GCM) in `.env`, `config.yaml` and `bots.json`, with the key in a separate
+  owner-only `secret.key` (`~/nfiforge/secret.key`, or `~/.config/nfiforge/secret.key` for pipx). It isn't in
+  `data/` or `backups/`, so a copy of those files alone gives nothing away. Someone who can read the whole install
+  folder can still read the passwords: keep it owner-only. Plain passwords from older installs keep working and are
+  encrypted by `./install.sh --update` (Docker) or on the next start (pipx). Lose the key and the passwords have to be
+  typed in again.
 - Adding a bot from the UI sends its password to NFIForge: by default only allowed from the machine itself
   (`bot_editing`).
 - Failed sign-ins are limited to 5 per 5 minutes per address.
