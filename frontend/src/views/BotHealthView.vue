@@ -5,7 +5,7 @@ import PanelGrid, { type Item } from "@/components/layout/PanelGrid.vue"
 
 // Bot Health as a movable panel; any other panel can be added next to it
 const editing = ref(false)
-const defaults: Item[] = [{ i: "bot-health", x: 0, y: 0, w: 24, h: 16 }]
+const defaults: Item[] = [{ i: "bot-gauges", x: 0, y: 0, w: 24, h: 4 }, { i: "bot-health", x: 0, y: 4, w: 24, h: 16 }]
 </script>
 
 <template>

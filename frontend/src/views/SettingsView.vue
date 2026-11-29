@@ -117,7 +117,9 @@ function num(value: string) {
           <div class="text-[11px] font-semibold tracking-widest text-faint mb-1">{{ groupTitle[grp.g].toUpperCase() }}</div>
           <div v-for="gauge in grp.items" :key="gauge.id"
             class="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_7.5rem_7rem_7rem] items-center gap-x-4 gap-y-2 py-2 border-b border-line last:border-0">
-            <button role="switch" :aria-checked="settings.s.gauges[gauge.id]?.enabled" class="toggle" :class="{ on: settings.s.gauges[gauge.id]?.enabled }"
+            <!-- the Server page always shows the machine's gauges: no switch -->
+            <span v-if="gauge.group === 'server'" class="w-9" />
+            <button v-else role="switch" :aria-checked="settings.s.gauges[gauge.id]?.enabled" class="toggle" :class="{ on: settings.s.gauges[gauge.id]?.enabled }"
               @click="settings.s.gauges[gauge.id].enabled = !settings.s.gauges[gauge.id].enabled"><span /></button>
             <div>
               <div class="text-sm">{{ gauge.label }} <span class="text-faint text-xs">{{ gauge.unit }}</span></div>

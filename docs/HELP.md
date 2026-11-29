@@ -150,7 +150,7 @@ event.
 **Trading** is the home page, with one tab per bot. It shows:
 
 - a status strip: bot, exchange, data, server and risk
-- the money row and gauges
+- the money row and the risk gauges (stake and slots used, drawdown, distance to liquidation) and BTC RSI
 - a card per slot: pair, side, leverage, NFI mode, P&L, mini chart, distance to liquidation and grind adds
 - today's P&L, the BTC pulse and the event stream
 
@@ -305,7 +305,7 @@ them.
 | Users | add, remove and change role (admins) |
 | General | local time zone, when the trading day starts, display currency (AUD, USD, EUR, GBP, CAD, CHF, JPY, at the live USDT rate; display only) |
 | Alerts | the alert levels above, keep trade events, desktop pop-ups |
-| Gauges | which gauges the Trading page shows |
+| Gauges | which risk / BTC RSI gauges Trading shows and which bot gauges Bot Health shows; warn / danger levels for all (the Server page always shows the machine's) |
 
 Some settings live only in `config.yaml` and need a restart:
 

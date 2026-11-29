@@ -3,20 +3,15 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue"
 import Gauge from "@/components/gauges/Gauge.vue"
 import { gaugeById } from "@/lib/gauges"
 import { useTrading } from "@/lib/trading"
-import { useAuth } from "@/stores/auth"
 import { useSettings } from "@/stores/settings"
 
-// gauge cluster; each gauge follows its on/off switch in settings and all of them are sized to fit the box
+// gauge cluster for some gauge groups (Trading: risk + market, Bot Health: bot); each gauge follows its on/off switch
+// in settings and all of them are sized to fit the box
+const props = withDefaults(defineProps<{ groups?: string[] }>(), { groups: () => ["risk", "market"] })
 const trading = reactive(useTrading())
 const settings = useSettings()
 
 const values = computed<Record<string, number>>(() => ({
-  cpu: trading.host.cpu ?? 0,
-  ram: trading.host.ram ?? 0,
-  load: trading.host.load ?? 0,
-  disk: trading.host.disk ?? 0,
-  swap: trading.host.swap ?? 0,
-  temp: trading.host.temp ?? 0,
   exchange_ms: trading.bot?.latency_ms ?? 0,
   loop_s: trading.bot?.loop_s ?? 0,
   btc_rsi: trading.pulse?.rsi_4h ?? 50,
@@ -25,9 +20,7 @@ const values = computed<Record<string, number>>(() => ({
   drawdown: trading.drawdown,
   liq_distance: trading.liqNearest?.dist ?? 60,
 }))
-// host dials only for who may see the Server page
-const auth = useAuth()
-const shown = computed(() => Object.keys(values.value).filter((id) => settings.gauge(id).enabled && (gaugeById[id]?.group !== "server" || auth.can("server"))))
+const shown = computed(() => Object.keys(values.value).filter((id) => settings.gauge(id).enabled && props.groups.includes(gaugeById[id]?.group)))
 
 // biggest square that fits n gauges in w x h with a gap between them
 const box = ref<HTMLDivElement>()
@@ -55,6 +48,8 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 
 <template>
   <div class="panel carbon p-3 h-full min-h-[180px] lg:min-h-0">
+    <!-- bot gauges on Bot Health follow the bot picked on Trading: name it -->
+    <div v-if="props.groups.includes('bot') && trading.picked" class="text-xs text-dim -mt-1 mb-1">{{ trading.picked }}</div>
     <div ref="box" class="h-full flex flex-wrap justify-center content-center" :style="{ gap: `${GAP}px` }">
       <Gauge v-for="id in shown" :key="id" :id="id" :value="values[id]" :size="size" />
     </div>

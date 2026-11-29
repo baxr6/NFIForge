@@ -69,6 +69,7 @@ const STATIC: Record<string, PanelSpec> = {
   "orderflow-tape": { title: "Tape", group: "Order Flow", comp: lazy(() => import("@/components/panels/live/OrderFlowTapePanel.vue")), w: 6, h: 8, minW: 4, minH: 5, fill: true },
   "orderflow-depth": { title: "Depth chart", group: "Order Flow", comp: lazy(() => import("@/components/panels/live/OrderFlowDepthPanel.vue")), w: 6, h: 8, minW: 4, minH: 5, fill: true },
   logs: { title: "Logs", group: "Logs", comp: lazy(() => import("@/components/panels/live/LogsPanel.vue")), w: 24, h: 18, minW: 10, minH: 6, fill: true },
+  "bot-gauges": { title: "Bot gauges", group: "Bot Health", comp: lazy(() => import("@/components/trading/panels/GaugesPanel.vue")), props: { groups: ["bot"] }, w: 24, h: 4, minW: 6, minH: 3, fold: true },
   "bot-health": { title: "Bot health", group: "Bot Health", comp: lazy(() => import("@/components/panels/live/BotHealthPanel.vue")), w: 24, h: 16, minW: 10, minH: 5 },
 
   // ===========================================================================
