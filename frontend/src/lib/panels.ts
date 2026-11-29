@@ -119,6 +119,7 @@ const STATIC: Record<string, PanelSpec> = {
   "analytics-period": { title: "Profit per day / week / month", group: "Analytics", comp: lazy(() => import("@/components/panels/analytics/AnalyticsPeriodPanel.vue")), w: 8, h: 9, minW: 6, minH: 5, fill: true },
   "analytics-calendar": { title: "Daily profit calendar", group: "Analytics", comp: ANALYTICS_CHART, props: { kind: "calendar" }, w: 24, h: 5, minW: 12, minH: 4, fill: true },
   "analytics-breakdown": { title: "Breakdown table", group: "Analytics", comp: lazy(() => import("@/components/panels/analytics/AnalyticsBreakdownPanel.vue")), w: 16, h: 10, minW: 10, minH: 4 },
+  "analytics-compare": { title: "Bot comparison", group: "Analytics", comp: lazy(() => import("@/components/panels/analytics/AnalyticsComparePanel.vue")), w: 24, h: 5, minW: 12, minH: 4 },
   "analytics-hold": { title: "Time held", group: "Analytics", comp: ANALYTICS_CHART, props: { kind: "hold" }, w: 8, h: 10, minW: 6, minH: 4, fill: true },
   "analytics-excursion": { title: "Best / worst move (MFE / MAE)", group: "Analytics", comp: lazy(() => import("@/components/panels/analytics/AnalyticsExcursionPanel.vue")), w: 24, h: 11, minW: 12, minH: 6, fill: true },
   "analytics-tag-exit": { title: "Entry tag × exit type", group: "Analytics", comp: ANALYTICS_CHART, props: { kind: "tagExit" }, w: 24, h: 9, minW: 12, minH: 4, fill: true },

@@ -311,8 +311,8 @@ label stays empty.
   bot run with `-v` (debug) loses lines; the page says so.
 - **Notifications**: alerts (bot down or stuck, close to liquidation, drawdown, disk / RAM, container killed or
   restarted) and trade events, with optional desktop pop-ups and phone push alerts.
-- **Analytics**: profit over time, daily calendar, breakdown by tag / exit / pair / time, 95 % ranges, best / worst
-  move (MFE / MAE) scatter.
+- **Analytics**: profit over time, daily calendar, bots compared side by side, breakdown by tag / exit / pair / time,
+  95 % ranges, best / worst move (MFE / MAE) scatter.
 - **Pairs**: why the bot is or isn't trading a pair: whitelist, blacklist, locks, filter reasons; lock / unlock and
   blacklist edits when trade actions are on.
 - **Your currency**: equity and P&L also shown in AUD, USD, EUR, GBP, CAD, CHF or JPY at the live USDT market

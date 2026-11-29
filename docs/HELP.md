@@ -202,6 +202,8 @@ second column in it at today's rate. The
 
 - profit over time and a daily calendar
 - breakdown by tag, exit, pair, weekday, hour and time held, and a tag × exit heatmap, all with 95 % ranges
+- bots side by side: trades, win rate, profit (also as % of each bot's own account), profit factor, max drawdown,
+  time held, funding and best entry tag, for the side and range picked; the bot picker doesn't narrow this one
 - funding over any range
 - drawdown: deepest, longest under water and now
 - a best / worst move (MFE / MAE) vs result scatter
