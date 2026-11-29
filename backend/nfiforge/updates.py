@@ -1,4 +1,4 @@
-# newer release check: github's public releases api, at most once a day, silent on any failure (private repo, offline)
+# newer release check: github's public releases api, at most every 6 hours, quiet on any failure (private repo, offline)
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ def _ver(version: str) -> tuple[int, ...]:
 
 
 async def latest_release(repo: str) -> dict:
-  # a repo's latest github release, cached a day; {} when unknown
+  # a repo's latest github release, cached 6 hours; {} when unknown
   fetched_at, data = _cache.get(repo, (0.0, None))
-  if time.time() - fetched_at > 86400 or data is None:
+  if time.time() - fetched_at > 6 * 3600 or data is None:
     try:
       async with httpx.AsyncClient(timeout=8) as client:
         response = await client.get(

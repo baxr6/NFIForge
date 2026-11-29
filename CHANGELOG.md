@@ -14,6 +14,8 @@ Update an install with `./install.sh --update`.
   `nfiforge user` commands. Passwords are never recorded
 - Analytics: new **Bot comparison** panel, one row per bot: trades, win rate, profit and % of that bot's account,
   profit factor, max drawdown, time held, funding and best entry tag, on the side and range picked
+- The "new version" note shows within a few hours of a release instead of up to a day and a half: NFIForge asks
+  GitHub every 6 hours (was once a day) and the page asks NFIForge every hour (was every 6)
 
 ## 1.1.11 (2026-11-29)
 
