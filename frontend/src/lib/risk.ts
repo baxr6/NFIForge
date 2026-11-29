@@ -59,6 +59,24 @@ export function ladder(trade: Trade): Level[] {
   return [...out.values()]
 }
 
+// nfi grind levels still holding coins: entries since that level's last exit or derisk (nfi sells a level whole)
+export type OpenGrind = { level: string; amount: number; price: number }
+export function openGrinds(trade: Trade): OpenGrind[] {
+  const out = new Map<string, OpenGrind>()
+  for (const order of filledOrders(trade)) {
+    const tag = /^(grind_\d+|buyback_1)_(entry|exit|derisk)$/.exec(String(order.ft_order_tag ?? "").trim().split(/\s+/)[0])
+    if (!tag) continue
+    const level = tag[1] === "buyback_1" ? "buyback" : `grind ${tag[1].slice(6)}`
+    if (tag[2] !== "entry") { out.delete(level); continue }
+    const held = out.get(level) ?? { level, amount: 0, price: 0 }
+    const filled = order.filled ?? order.amount ?? 0
+    held.price = (held.price * held.amount + (order.safe_price ?? 0) * filled) / (held.amount + filled || 1)
+    held.amount += filled
+    out.set(level, held)
+  }
+  return [...out.values()].filter((held) => held.amount > 0)
+}
+
 // short form for a table cell: "g1×2 · g3 · bb"
 const SHORT: Record<string, string> = { buyback: "bb", rebuy: "rebuy", "manual add": "man", add: "add" }
 export function ladderShort(trade: Trade): string {

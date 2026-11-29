@@ -3,6 +3,12 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Trade exit: on NFI trades, **or one grind** lists the grind levels still holding coins (amount, buy price); picking one
+  exits exactly those coins. NFI doesn't count it as that level's exit (manual exits are tagged `force_exit`); the
+  confirm step says so
+
 ## 1.1.9 (2026-11-29)
 
 - pipx: `nfiforge update` now also updates an injected BTCGate to the version the release pins (pipx kept the old one).
