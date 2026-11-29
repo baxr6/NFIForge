@@ -21,6 +21,14 @@ What works is below, what changed in [CHANGELOG.md](CHANGELOG.md).
 How to use it, page by page: [docs/HELP.md](docs/HELP.md) (also in the app under **Help**). Docs site:
 https://baxr6.github.io/NFIForge/
 
+Quick start (Docker; each bot needs its `api_server` on first, see [Install](#install)):
+
+```bash
+git clone https://github.com/baxr6/NFIForge.git
+cd NFIForge
+./install.sh
+```
+
 ![Trading page](docs/screenshots/trading.png)
 
 <details>
@@ -305,6 +313,26 @@ label stays empty.
 - **Phones**: card layouts, thumb-sized controls, add to the home screen as an app.
 - Read-only towards the bots unless trade actions are switched on (above). API tokens in log lines are masked.
 - Accounts with admin and viewer roles.
+
+## How it compares
+
+NFIForge is not a replacement for [FreqUI](https://github.com/freqtrade/frequi) and runs next to it. It reads the
+same REST API.
+
+| | FreqUI | FTUI | NFIForge |
+|---|---|---|---|
+| What it is | freqtrade's own web UI, built into the bot | terminal UI (Linux) | self-hosted web dashboard, runs on its own |
+| Several bots | yes | yes | yes, a tab per bot plus combined pages |
+| Bot control (enter / exit trades, start / stop) | yes | no, monitoring only | off by default, opt-in |
+| Backtesting and strategy plots | yes | no | no |
+| NFI grind levels and custom trade data | no | no | yes |
+| Risk panel: liquidation distance, open book at ±5 to 30 % | no | no | yes |
+| Signal radar: why a signal did or didn't trade | no | no | yes |
+| Phone push alerts (bot down, close to liquidation, drawdown) | no (freqtrade itself has Telegram) | no | yes |
+| Server and container health | no | no | yes |
+| Viewer accounts that hide balances | no | no | yes |
+
+Grafana setups need a metrics exporter and dashboards you build yourself. NFIForge needs only the bots' API logins.
 
 ## Run (development)
 
