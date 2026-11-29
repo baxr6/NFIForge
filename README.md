@@ -1,11 +1,25 @@
 # NFIForge
 
-Real-time dashboard for [freqtrade](https://www.freqtrade.io/) bots, with extras for
-[NostalgiaForInfinity](https://github.com/iterativv/NostalgiaForInfinity).
+[![CI](https://github.com/baxr6/NFIForge/actions/workflows/ci.yml/badge.svg)](https://github.com/baxr6/NFIForge/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/baxr6/NFIForge)](https://github.com/baxr6/NFIForge/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/baxr6/NFIForge)](https://github.com/baxr6/NFIForge/blob/main/LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/baxr6/NFIForge/blob/main/pyproject.toml)
+[![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fbaxr6%2Fnfiforge-2496ED?logo=docker&logoColor=white)](https://github.com/users/baxr6/packages/container/package/nfiforge)
+
+Self-hosted, real-time dashboard for [freqtrade](https://www.freqtrade.io/) bots, with extras for
+[NostalgiaForInfinity](https://github.com/iterativv/NostalgiaForInfinity) (NFI).
+
+Every bot you run gets its own tab: live positions, equity and today's P&L, risk and distance to liquidation, funding,
+NFI grind levels, and why a signal did or didn't trade. It works on a phone as a home-screen app, with push alerts when
+a bot goes down or a trade gets close to liquidation.
+
+NFIForge reads your bots through freqtrade's REST API, the same one FreqUI uses, and stays read-only towards them unless
+you switch trade actions on. Install it with Docker or pipx.
 
 What works is below, what changed in [CHANGELOG.md](CHANGELOG.md).
 
-How to use it, page by page: [docs/HELP.md](docs/HELP.md) (also in the app under **Help**).
+How to use it, page by page: [docs/HELP.md](docs/HELP.md) (also in the app under **Help**). Docs site:
+https://baxr6.github.io/NFIForge/
 
 ![Trading page](docs/screenshots/trading.png)
 
