@@ -12,6 +12,8 @@ Update an install with `./install.sh --update`.
 - Audit log (Settings → Audit log, admins): every change made through NFIForge, with who, when, the result and the
   address. Sign-ins (failed ones too), users, bots, settings, share links, trade actions, bot control and the
   `nfiforge user` commands. Passwords are never recorded
+- Analytics: new **Bot comparison** panel, one row per bot: trades, win rate, profit and % of that bot's account,
+  profit factor, max drawdown, time held, funding and best entry tag, on the side and range picked
 
 ## 1.1.11 (2026-11-29)
 

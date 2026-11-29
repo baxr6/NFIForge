@@ -12,10 +12,11 @@ const defaults: Item[] = [
   { i: "analytics-curve", x: 0, y: 3, w: 16, h: 9 },
   { i: "analytics-period", x: 16, y: 3, w: 8, h: 9 },
   { i: "analytics-calendar", x: 0, y: 12, w: 24, h: 5 },
-  { i: "analytics-breakdown", x: 0, y: 17, w: 16, h: 10 },
-  { i: "analytics-hold", x: 16, y: 17, w: 8, h: 10 },
-  { i: "analytics-tag-exit", x: 0, y: 27, w: 24, h: 9 },
-  { i: "analytics-excursion", x: 0, y: 36, w: 24, h: 11 },
+  { i: "analytics-compare", x: 0, y: 17, w: 24, h: 5 },
+  { i: "analytics-breakdown", x: 0, y: 22, w: 16, h: 10 },
+  { i: "analytics-hold", x: 16, y: 22, w: 8, h: 10 },
+  { i: "analytics-tag-exit", x: 0, y: 32, w: 24, h: 9 },
+  { i: "analytics-excursion", x: 0, y: 41, w: 24, h: 11 },
 ]
 const sel = "rounded-md bg-raised border border-line px-2 py-1 text-ink text-sm"
 </script>

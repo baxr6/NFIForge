@@ -23,14 +23,13 @@ export const useAnalytics = once(() => {
   const RANGES: [string, number][] = [["7d", 7], ["30d", 30], ["90d", 90], ["1y", 365], ["all", 0]]
   const f = ref({ bot: "", side: "", range: "all" })
   const bots = computed(() => [...new Set(all.value.map((trade) => trade._bot))])
-  const shown = computed(() => {
+  // side + range filters; the bot filter on top for every panel except the bot comparison
+  const ranged = computed(() => {
     const days = RANGES.find(([key]) => key === f.value.range)?.[1] ?? 0
     const from = days ? Date.now() - days * 86400000 : 0
-    return all.value.filter((trade) =>
-      (!f.value.bot || trade._bot === f.value.bot) &&
-      (!f.value.side || (f.value.side === "short") === !!trade.is_short) &&
-      (trade.close_timestamp ?? 0) >= from)
+    return all.value.filter((trade) => (!f.value.side || (f.value.side === "short") === !!trade.is_short) && (trade.close_timestamp ?? 0) >= from)
   })
+  const shown = computed(() => (f.value.bot ? ranged.value.filter((trade) => trade._bot === f.value.bot) : ranged.value))
   // the picked bot's closed trades (all bots when none is picked): the "of" in the header
   const botAll = computed(() => (f.value.bot ? all.value.filter((trade) => trade._bot === f.value.bot) : all.value))
   const quote = computed(() => shown.value[0]?.quote_currency ?? "")
@@ -40,13 +39,13 @@ export const useAnalytics = once(() => {
   // ===========================================================================
   const s = computed(() => stats(shown.value))
   // account size when the shown range starts: the bots' starting capital plus everything they closed before it
-  const base = computed(() => {
-    const picked = f.value.bot ? [f.value.bot] : bots.value
-    const first = Math.min(...shown.value.map((trade) => trade.close_timestamp ?? Infinity))
+  function baseFor(picked: string[], trades: Record<string, any>[]) {
+    const first = Math.min(...trades.map((trade) => trade.close_timestamp ?? Infinity))
     const cap = picked.reduce((sum, botName) => sum + (Number(startOf(live.bots[botName])) || 0), 0)
     const before = all.value.filter((trade) => picked.includes(trade._bot) && (trade.close_timestamp ?? 0) < first).reduce((sum, trade) => sum + (trade.close_profit_abs ?? 0), 0)
     return cap ? cap + before : 0
-  })
+  }
+  const base = computed(() => baseFor(f.value.bot ? [f.value.bot] : bots.value, shown.value))
   const c = computed(() => curve(shown.value, base.value))
   // funding paid (-) / received (+) on the shown trades; already inside their profit
   const funding = computed(() => {
@@ -152,5 +151,29 @@ export const useAnalytics = once(() => {
       series: [{ type: "bar", barMaxWidth: 34, data: rows.map((row) => ({ value: row.n, itemStyle: { color: row.n === 0 ? css("--line") : row.avg >= 0 ? css("--green") : css("--red"), borderRadius: [3, 3, 0, 0] } })) }],
     }
   })
-  return { utc, all, botAll, loading, load, RANGES, f, bots, shown, quote, s, c, base, funding, pctRange, hold, period, periodOption, calendarOption, GROUPS, by, sortKey, desc, sortBy, table, cols, tagExitOption, tagExitHeight, holdOption }
+  // ===========================================================================
+  // BOT COMPARISON
+  // ===========================================================================
+  // one row per bot on the same side + range, whatever bot is picked in the header
+  const cmpKey = ref<"bot" | "n" | "win" | "total" | "pct" | "avg" | "pf" | "dd" | "ddPct" | "holdH" | "funding">("total")
+  const cmpDesc = ref(true)
+  function cmpSort(key: typeof cmpKey.value) { cmpDesc.value = cmpKey.value === key ? !cmpDesc.value : key !== "bot"; cmpKey.value = key }
+  const compare = computed(() => {
+    const rows = bots.value.map((bot) => {
+      const trades = ranged.value.filter((trade) => trade._bot === bot)
+      const st = stats(trades), start = baseFor([bot], trades), dd = curve(trades, start)
+      const tag = groups(trades, "tag", utc.value).sort((left, right) => right.total - left.total)[0]
+      return { ...st, bot, win: st.n ? st.wins / st.n : 0, pct: start ? (st.total / start) * 100 : null, dd: dd.maxDd, ddPct: start ? dd.maxDdPct : null,
+        funding: trades.reduce((sum, trade) => sum + (trade.funding_fees ?? 0), 0), tag: tag && tag.total > 0 ? tag : null }
+    }).filter((row) => row.n)
+    const key = cmpKey.value
+    return rows.sort((left, right) => {
+      const leftValue = left[key] ?? -Infinity, rightValue = right[key] ?? -Infinity
+      const order = typeof leftValue === "string" ? leftValue.localeCompare(rightValue as string, undefined, { numeric: true }) : (leftValue as number) - (rightValue as number)
+      return cmpDesc.value ? -order : order
+    })
+  })
+  const cmpCols: [typeof cmpKey.value, string][] = [["bot", "bot"], ["n", "trades"], ["win", "won"], ["total", "total"], ["pct", "% of account"], ["avg", "avg / trade"], ["pf", "profit factor"], ["dd", "max drawdown"], ["holdH", "avg held"], ["funding", "funding"]]
+
+  return { utc, all, botAll, loading, load, RANGES, f, bots, shown, quote, s, c, base, funding, pctRange, hold, period, periodOption, calendarOption, GROUPS, by, sortKey, desc, sortBy, table, cols, tagExitOption, tagExitHeight, holdOption, compare, cmpCols, cmpKey, cmpDesc, cmpSort }
 })
