@@ -3,6 +3,15 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## 1.1.8 (2026-11-29)
+
+- BTCGate 2.40.3: the worker uses far less CPU (about 25 % of one core instead of 67 % on the Full list of ~150
+  coins). Docker: `./install.sh --update`. pipx: `nfiforge update` keeps the btcgate you injected, so also run
+  `pipx inject --force nfiforge TA-Lib 'btcgate @ git+https://github.com/baxr6/BTCGate.git@060a6e1b742a3b113059ddad3769035d71532b0f'`
+  and restart NFIForge
+- BTCGate's coin list starts on **Bots' coins** for new installs (only what your bots trade, plus BTC): much lighter on
+  a small VPS. Installs that already run BTCGate keep Full; switch in BTCGate → Settings → Coin list
+
 ## 1.1.7 (2026-11-23)
 
 - Update notice: admins only (viewers can't update), and an amber dot on the phone tab bar's **More** when a newer

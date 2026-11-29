@@ -251,7 +251,7 @@ as a worker process of its own on Binance futures data (the bots' coins, or abou
 separate from the bots. Off by default; when off nothing of it is loaded.
 
 1. pipx installs only, once (kept through NFIForge updates; the Docker image already includes it):
-   `pipx inject nfiforge TA-Lib 'btcgate @ git+https://github.com/baxr6/BTCGate.git@99251a4f22a1a6ca9eb8deadcac6794671d81df5'`
+   `pipx inject nfiforge TA-Lib 'btcgate @ git+https://github.com/baxr6/BTCGate.git@060a6e1b742a3b113059ddad3769035d71532b0f'`
 2. In `config.yaml`: `btcgate: {enabled: true}` (and `memory_mb`, default 4096: the worker restarts above it), then
    restart NFIForge (Docker: `~/nfiforge/config.yaml`, then `docker compose restart` in `~/nfiforge`)
 3. **BTCGate** appears in the menu. The first start loads about 2,500 candles per coin (5-10 minutes), later starts

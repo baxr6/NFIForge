@@ -15,7 +15,7 @@ from nfiforge.workerproc import WorkerProcess, read_json
 
 log = logging.getLogger(__name__)
 
-INSTALL = "pipx inject nfiforge TA-Lib 'btcgate @ git+https://github.com/baxr6/BTCGate.git@99251a4f22a1a6ca9eb8deadcac6794671d81df5'"
+INSTALL = "pipx inject nfiforge TA-Lib 'btcgate @ git+https://github.com/baxr6/BTCGate.git@060a6e1b742a3b113059ddad3769035d71532b0f'"
 
 __all__ = ["Supervisor", "read_json"]
 
