@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.1 (2026-11-30)
 
 - Gauges moved to where they belong: Trading keeps the risk gauges and BTC RSI, the bot's round trip and loop time
   go to Bot Health, and the machine's (CPU, RAM, disk...) stay on Server only. Want them on Trading too? Add the

@@ -1,4 +1,4 @@
 # nfiforge: real-time dashboard for freqtrade bots
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 REPO = "baxr6/NFIForge"
