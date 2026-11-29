@@ -24,10 +24,11 @@ Only the latest release gets fixes. Update with `./install.sh --update` (Docker)
   server its own password rather than an exchange or system one.
 - Those passwords are stored encrypted (AES-GCM) in `.env`, `config.yaml` and `bots.json`, with the key in a separate
   owner-only `secret.key` (`~/nfiforge/secret.key`, or `~/.config/nfiforge/secret.key` for pipx). It isn't in
-  `data/` or `backups/`, so a copy of those files alone gives nothing away. Someone who can read the whole install
-  folder can still read the passwords: keep it owner-only. Plain passwords from older installs keep working and are
-  encrypted by `./install.sh --update` (Docker) or on the next start (pipx). Lose the key and the passwords have to be
-  typed in again.
+  `data/` or `backups/`. This protects copies of those files (a backup, a config pasted when asking for help), not
+  the machine: anyone who can read the whole install folder can read the passwords, and freqtrade's own config
+  usually holds the same password in plain text. Plain passwords from older installs keep working and are encrypted
+  by `./install.sh --update` (Docker) or on the next start (pipx). Lose the key and the passwords have to be typed in
+  again. Going back to a version before 1.2.0 needs plain passwords: `echo 'enc:...' | nfiforge decrypt` prints one.
 - Adding a bot from the UI sends its password to NFIForge: by default only allowed from the machine itself
   (`bot_editing`).
 - Failed sign-ins are limited to 5 per 5 minutes per address.

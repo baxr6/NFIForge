@@ -1,4 +1,4 @@
-# entry point: nfiforge [--config config.yaml] [init | service ... | update | user ... | pair ... | encrypt]
+# entry point: nfiforge [--config config.yaml] [init | service ... | update | user ... | pair ... | encrypt | decrypt]
 
 from __future__ import annotations
 
@@ -35,10 +35,11 @@ def main() -> None:
   service_parser.add_argument("action", choices=["install", "remove", "status"])
   commands.add_parser("update", help="install the newest release over this one and restart (pipx installs)")
   commands.add_parser("encrypt", help="encrypt a bot password read from stdin with the key file (install.sh uses it)")
+  commands.add_parser("decrypt", help="print the plain password for an enc:... value read from stdin")
   args = parser.parse_args()
-  if args.cmd == "encrypt":
+  if args.cmd in ("encrypt", "decrypt"):
     try:
-      print(vault.encrypt(sys.stdin.read().rstrip("\n")))
+      print((vault.encrypt if args.cmd == "encrypt" else vault.decrypt)(sys.stdin.read().strip()))
     except vault.VaultError as e:
       sys.exit(str(e))
     return

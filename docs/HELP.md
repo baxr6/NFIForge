@@ -463,6 +463,10 @@ The data folder holds:
 out of git. The bots' passwords in them are encrypted with `secret.key`, which is kept out of the data folder and
 backups: back it up on its own, or type the passwords in again if it is lost.
 
+Versions before 1.2.0 can't read encrypted passwords. Before going back to one, swap each `enc:...` value for the
+plain password: `echo 'enc:...' | nfiforge decrypt` prints it (Docker:
+`echo 'enc:...' | docker compose run --rm -T nfiforge decrypt` in `~/nfiforge`).
+
 SQLite databases are in WAL mode. To back one up while NFIForge runs, copy its `-wal` and `-shm` files with it, or stop
 NFIForge first.
 

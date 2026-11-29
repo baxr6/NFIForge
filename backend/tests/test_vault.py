@@ -1,9 +1,12 @@
+import io
 import json
 import os
 import stat
+import sys
 
 import pytest
 from nfiforge import vault
+from nfiforge.__main__ import main
 from nfiforge.config import BotConfig, encrypt_inline_passwords, load_config
 from nfiforge.uibots import UiBots
 
@@ -68,3 +71,11 @@ def test_read_only_config_left_alone(tmp_path):
   os.chmod(path, 0o400)
   assert encrypt_inline_passwords(path) == 0
   assert "password: pw" in path.read_text()
+
+
+def test_cli_decrypt_round_trip(monkeypatch, capsys):
+  sealed = vault.encrypt("pw two")
+  monkeypatch.setattr(sys, "argv", ["nfiforge", "decrypt"])
+  monkeypatch.setattr(sys, "stdin", io.StringIO(sealed + "\n"))
+  main()
+  assert capsys.readouterr().out.strip() == "pw two"
