@@ -33,7 +33,7 @@ There are two ways to install:
 | way | for | command |
 |---|---|---|
 | Docker | bots run in Docker | `./install.sh` from the repository |
-| pipx | bots run from a Python venv, or no Docker | `pipx install ./nfiforge-*.whl`, then `nfiforge init` |
+| pipx | bots run from a Python venv, or no Docker | `pipx install nfiforge`, then `nfiforge init` |
 
 Both ask the same questions:
 

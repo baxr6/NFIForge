@@ -4,7 +4,7 @@ port: 8880
 # sign-in uses accounts in the database: nfiforge user add NAME --role admin (or ./install.sh --add-user)
 write_actions: false     # trade actions (entry, add, exit, delete) stay off unless true; each bot also needs trading: true
 bot_editing: local       # add / edit / remove bots in Settings: local (this machine only), network, off
-btcgate:                 # market regime labels per coin (docs/BTCGATE.md); needs the btcgate extra installed
+btcgate:                 # market regime labels per coin (docs/BTCGATE.md); needs btcgate installed (README, BTCGate)
   enabled: false         # starts the btcgate worker; restart nfiforge after changing
   memory_mb: 4096        # the worker is restarted above this
 bots:
