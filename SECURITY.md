@@ -1,0 +1,31 @@
+# Security
+
+## Reporting a problem
+
+Please don't open a public issue for a security problem. Use **Report a vulnerability** on the repo's
+[Security tab](https://github.com/baxr6/NFIForge/security), which sends it privately.
+
+Say what version you run (shown under the logo in the sidebar), how you installed it (Docker or pipx) and the
+steps to reproduce it. You'll get a reply within a few days.
+
+## Supported versions
+
+Only the latest release gets fixes. Update with `./install.sh --update` (Docker) or `nfiforge update` (pipx).
+
+## How NFIForge is set up
+
+- Listens on 127.0.0.1 by default. Tailscale is the recommended way in from other devices; "any device on my network"
+  is plain http, so passwords and data cross the wifi unencrypted. For https on a network, put a reverse proxy
+  (Caddy, nginx) in front and keep NFIForge on 127.0.0.1; cookies are then marked Secure.
+- The container is read-only, drops all Linux capabilities and sees only `/proc`, `/sys/fs/cgroup` and the size of
+  the root disk from the host: no Docker socket, no host files.
+- The bots' api logins in `.env` are the same ones FreqUI uses: NFIForge only trades on a bot when `write_actions` is
+  on and that bot's own `trading` switch is on, but anyone who reads `.env` can trade through freqtrade directly. Keep
+  it owner-only (the installer does), and give freqtrade's api server its own password rather than an exchange or
+  system one.
+- Adding a bot from the UI sends its password to NFIForge: by default only allowed from the machine itself
+  (`bot_editing`).
+- Failed sign-ins are limited to 5 per 5 minutes per address.
+- Share links are the only pages that open without an account. Their answer is built from percentages, counts and
+  times only (a test fails on any amount), the code is 256 random bits of which only a hash is stored, and each
+  address gets 60 requests a minute.

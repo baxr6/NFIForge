@@ -1,0 +1,50 @@
+name: Bug report
+description: Something doesn't work or shows the wrong thing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Leave out api passwords, `.env` contents and anything with your balances in it. Security problems go to the Security tab, not here.
+  - type: input
+    id: version
+    attributes:
+      label: NFIForge version
+      description: Shown under the logo in the sidebar
+      placeholder: "1.1.10"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installed with
+      options: [Docker, pipx, from source]
+    validations:
+      required: true
+  - type: input
+    id: freqtrade
+    attributes:
+      label: freqtrade version and strategy
+      description: Bot Health shows both
+      placeholder: "2026.10, NostalgiaForInfinityX8"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw and what you expected. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "Docker: `cd ~/nfiforge && docker compose logs --tail 100`. pipx: `journalctl --user -u nfiforge -n 100`"
+      render: text
