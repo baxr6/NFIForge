@@ -26,6 +26,13 @@ btcgate = ["TA-Lib>=0.6", "btcgate @ git+https://github.com/baxr6/BTCGate.git@06
 [project.scripts]
 nfiforge = "nfiforge.__main__:main"
 
+[project.urls]
+Homepage = "https://baxr6.github.io/NFIForge/"
+Documentation = "https://baxr6.github.io/NFIForge/HELP/"
+Source = "https://github.com/baxr6/NFIForge"
+Changelog = "https://github.com/baxr6/NFIForge/blob/main/CHANGELOG.md"
+Issues = "https://github.com/baxr6/NFIForge/issues"
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
