@@ -192,10 +192,50 @@ def create_app(config: AppConfig) -> FastAPI:
   limiter = RateLimit()
   PUBLIC = ("/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/pair")
   SHARED = "/api/share/"  # share links: no account, percent-only answer (share.py)
-  ADMIN_PREFIXES = ("/api/manage/", "/api/users", "/api/trade/", "/api/update")
+  ADMIN_PREFIXES = ("/api/manage/", "/api/users", "/api/trade/", "/api/update", "/api/audit")
 
   def _session_user(session_id: str | None) -> dict | None:
     return db.session_user(digest(session_id)) if session_id else None
+
+  # AUDIT LOG: every change made through the api, by whom and from where (runs inside _auth, which sets the user).
+  # never the request body, so no passwords; endpoints can name the change better with request.state.audit_*
+  AUDIT_SKIP = ("/api/push/", "/api/notifications/read", "/api/manage/bots/test")
+  AUDIT_NAMES = {
+    "POST /api/auth/login": "sign in",
+    "POST /api/auth/logout": "sign out",
+    "POST /api/auth/password": "change own password",
+    "POST /api/auth/pair": "sign in with a phone code",
+    "POST /api/users": "add user",
+    "PUT /api/users/{user_id}": "edit user",
+    "POST /api/users/{user_id}/logout": "sign a user out everywhere",
+    "DELETE /api/users/{user_id}": "remove user",
+    "POST /api/manage/bots": "add bot",
+    "PUT /api/manage/bots/{name}": "edit bot",
+    "DELETE /api/manage/bots/{name}": "remove bot",
+    "POST /api/manage/bots/{name}/reset": "clear bot data",
+    "POST /api/manage/shares": "make share link",
+    "DELETE /api/manage/shares/{share_id}": "revoke share link",
+    "PUT /api/settings": "change settings",
+  }
+
+  @app.middleware("http")
+  async def _audit(request: Request, call_next):
+    response = await call_next(request)
+    path, route = request.url.path, request.scope.get("route")
+    if request.method in ("GET", "HEAD", "OPTIONS") or not path.startswith("/api/") or path.startswith(AUDIT_SKIP):
+      return response
+    if route is None:  # no such endpoint
+      return response
+    state, template = request.state, route.path
+    user = getattr(state, "user", None)
+    who = user["username"] if user else getattr(state, "audit_user", "") or "?"
+    params = request.scope.get("path_params") or {}
+    action = getattr(state, "audit_action", None) or AUDIT_NAMES.get(f"{request.method} {template}")
+    action = action or f"{request.method.lower()} {template.removeprefix('/api/')}"
+    target = getattr(state, "audit_target", None) or ", ".join(str(value) for value in params.values())
+    ip = request.client.host if request.client else "?"
+    await asyncio.to_thread(db.add_audit, who, ip, action, target[:200], response.status_code)
+    return response
 
   @app.middleware("http")
   async def _auth(request: Request, call_next):
@@ -252,6 +292,7 @@ def create_app(config: AppConfig) -> FastAPI:
     if wait:
       raise HTTPException(429, f"too many failed sign-ins, try again in {wait / 60:.0f} min")
     user = db.user_by_name(str(body.get("username") or ""))
+    request.state.audit_user = str(body.get("username") or "")[:40]
     if not check_login(user, str(body.get("password") or "")):
       limiter.fail(who)
       raise HTTPException(401, "wrong username or password")
@@ -326,6 +367,7 @@ def create_app(config: AppConfig) -> FastAPI:
       raise HTTPException(429, "too many failed attempts, try again later")
     user_id = db.claim_pair(digest(str(body.get("code") or "")))
     user = db.user_by_id(user_id) if user_id else None
+    request.state.audit_user = user["username"] if user else ""
     if not user or user["disabled"]:
       limiter.fail(who)
       raise HTTPException(403, "this link was already used or has expired; make a new one with ./install.sh --phone")
@@ -340,8 +382,9 @@ def create_app(config: AppConfig) -> FastAPI:
     return [{**_public_user(user), "sessions": db.session_count(user["id"])} for user in db.users()]
 
   @app.post("/api/users")
-  async def users_add(body: dict):
+  async def users_add(body: dict, request: Request):
     name, password, role = str(body.get("username") or "").strip(), str(body.get("password") or ""), body.get("role")
+    request.state.audit_target = f"{name[:40]} ({role})"
     if (
       problem := username_problem(name)
       or password_problem(password)
@@ -368,6 +411,10 @@ def create_app(config: AppConfig) -> FastAPI:
   @app.put("/api/users/{user_id}")
   async def users_update(user_id: int, body: dict, request: Request):
     user = _other_user(user_id, request)
+    changed = [
+      key for key in ("role", "disabled", "password", "access") if key in body and (key != "password" or body[key])
+    ]
+    request.state.audit_target = f"{user['username']}: {', '.join(changed)}" if changed else user["username"]
     fields: dict = {}
     if "role" in body:
       if body["role"] not in ROLES:
@@ -392,13 +439,14 @@ def create_app(config: AppConfig) -> FastAPI:
 
   @app.post("/api/users/{user_id}/logout")
   async def users_logout(user_id: int, request: Request):
-    _other_user(user_id, request)
+    request.state.audit_target = _other_user(user_id, request)["username"]
     db.end_sessions(user_id)
     return {"ok": True}
 
   @app.delete("/api/users/{user_id}")
   async def users_delete(user_id: int, request: Request):
     user = _other_user(user_id, request)
+    request.state.audit_target = user["username"]
     _keeps_an_admin(user, removing=True)
     db.delete_user(user_id)
     return {"removed": user["username"]}
@@ -596,6 +644,8 @@ def create_app(config: AppConfig) -> FastAPI:
     live = await _live_check(connector, body, accept)
     who = request.state.user["username"]
     title = f"{who}: {what} {target}".rstrip() + (" (live)" if live else "")
+    request.state.audit_action = f"trade: {what}"
+    request.state.audit_target = f"{connector.bot.name} {target}".rstrip() + (" (live)" if live else "")
     try:
       result = await connector.client.act(method, path, payload or None)
     except Exception as e:
@@ -851,9 +901,10 @@ def create_app(config: AppConfig) -> FastAPI:
     return [share.row(record) for record in db.shares()]
 
   @app.post("/api/manage/shares")
-  async def shares_add(body: dict):
+  async def shares_add(body: dict, request: Request):
     try:
       cleaned = share.clean(body, list(bots))
+      request.state.audit_target = cleaned["name"]
     except ValueError as e:
       raise HTTPException(422, str(e)) from e
     code, code_hash = new_secret()
@@ -1060,6 +1111,10 @@ def create_app(config: AppConfig) -> FastAPI:
       return await _bot(name).client.get("/plot_config")
     except httpx.HTTPStatusError:
       return {}
+
+  @app.get("/api/audit")
+  async def audit_log(before: float | None = None):
+    return await asyncio.to_thread(db.audit, before)
 
   @app.get("/api/update")
   async def update_info():
