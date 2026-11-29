@@ -3,11 +3,11 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.1.11 (2026-11-29)
 
-- Releases also go to PyPI, so a pipx install will be `pipx install nfiforge` once the first one is up. The `btcgate`
-  extra is gone (PyPI refuses git links in a package's requirements); BTCGate is still added with the same
-  `pipx inject` command, and the Docker image still includes it
+- Releases now also go to PyPI: `pipx install nfiforge`. The `btcgate` extra is gone (PyPI refuses git links in a
+  package's requirements); BTCGate is still added with the same `pipx inject` command, and the Docker image still
+  includes it
 
 ## 1.1.10 (2026-11-29)
 
