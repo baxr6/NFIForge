@@ -3,7 +3,11 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.0 (2026-11-30)
+
+**Note:** this version encrypts the bots' passwords on its first start, and older versions can't read them. After
+updating, back up the new `secret.key` (`~/nfiforge/secret.key`, or `~/.config/nfiforge/secret.key` for pipx):
+without it the passwords have to be typed in again.
 
 - Bot api passwords are stored encrypted in `.env`, `config.yaml` and `bots.json`, with the key in its own owner-only
   `secret.key` (kept out of `data/` and `backups/`). Docker: `./install.sh --update` makes the key, mounts it and
