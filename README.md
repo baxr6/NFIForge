@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/baxr6/NFIForge/actions/workflows/ci.yml/badge.svg)](https://github.com/baxr6/NFIForge/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/baxr6/NFIForge)](https://github.com/baxr6/NFIForge/releases/latest)
+[![PyPI](https://img.shields.io/pypi/v/nfiforge)](https://pypi.org/project/nfiforge/)
 [![License: MIT](https://img.shields.io/github/license/baxr6/NFIForge)](https://github.com/baxr6/NFIForge/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/baxr6/NFIForge/blob/main/pyproject.toml)
 [![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fbaxr6%2Fnfiforge-2496ED?logo=docker&logoColor=white)](https://github.com/users/baxr6/packages/container/package/nfiforge)
@@ -95,13 +96,13 @@ starts the container. Keep the `NFIForge` folder: updates run from it.
 
 ### 2b. pipx (no Docker)
 
-Download the `.whl` file under **Assets** on https://github.com/baxr6/NFIForge/releases/latest (or, with the GitHub
-CLI: `gh release download -R baxr6/NFIForge -p '*.whl'`), then in the folder it was saved to:
-
 ```bash
-pipx install ./nfiforge-*.whl
+pipx install nfiforge
 nfiforge init
 ```
+
+The same wheel is also under **Assets** on each [GitHub release](https://github.com/baxr6/NFIForge/releases/latest)
+(`pipx install ./nfiforge-*.whl`).
 
 `init` asks the same questions as the Docker installer, writes `~/.config/nfiforge/config.yaml` (owner-only: it holds
 the bots' api passwords), makes the first admin and offers to start NFIForge now and at every boot as a systemd user
