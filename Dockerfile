@@ -10,6 +10,7 @@ RUN npm run build
 
 # ===== app: python serves the api and the built ui on one port
 FROM python:3.12-slim
+LABEL org.opencontainers.image.source=https://github.com/baxr6/NFIForge
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY backend ./backend
