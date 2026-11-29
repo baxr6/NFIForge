@@ -1,0 +1,49 @@
+# docs site on GitHub Pages: https://baxr6.github.io/NFIForge/
+# built from README.md, CHANGELOG.md and docs/ by scripts/docs_prep.sh into .docs-build/ (not committed)
+# local preview: bash scripts/docs_prep.sh && mkdocs serve
+site_name: NFIForge
+site_description: >-
+  Self-hosted, real-time dashboard for freqtrade bots, with NostalgiaForInfinity extras: live positions, risk,
+  funding, signal radar and phone alerts.
+site_url: https://baxr6.github.io/NFIForge/
+repo_url: https://github.com/baxr6/NFIForge
+repo_name: baxr6/NFIForge
+edit_uri: ""
+docs_dir: .docs-build
+
+theme:
+  name: material
+  favicon: favicon.png
+  logo: favicon.png
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue grey
+      toggle: {icon: material/brightness-4, name: Light mode}
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: blue grey
+      toggle: {icon: material/brightness-7, name: Dark mode}
+  features:
+    - content.code.copy
+    - navigation.top
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Help: HELP.md
+  - BTCGate: BTCGATE.md
+  - Design notes:
+      - Order flow: ORDERFLOW.md
+      - Sharing and access: SHARING.md
+  - Changelog: changelog.md
