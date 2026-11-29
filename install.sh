@@ -35,6 +35,46 @@ except Exception as e:
 ' "$1" "$2"
 }
 
+# bot passwords sit in .env encrypted with secret.key, which stays out of data/ and backups/; the image encrypts
+KEY_IN=/run/nfiforge/secret.key
+make_key() {
+  [[ -f $DIR/secret.key ]] && return 0
+  (umask 077 && head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$DIR/secret.key")
+  # the container runs as uid 1000
+  chown 1000:1000 "$DIR/secret.key" 2>/dev/null \
+    || { chmod 644 "$DIR/secret.key"; warn "$DIR/secret.key is readable by every user here (couldn't give it to uid 1000)"; }
+  ok "made $DIR/secret.key: it unlocks the bot passwords, back it up on its own (it isn't in backups/)"
+}
+enc_pw() {  # plain password -> enc:..., or the plain one from an image older than encryption
+  printf '%s' "$1" | docker run --rm -i -v "$DIR/secret.key:$KEY_IN:ro" -e NFIFORGE_KEY_FILE=$KEY_IN \
+    --entrypoint nfiforge "$IMAGE" encrypt 2>/dev/null || printf '%s' "$1"
+}
+# installs from before encryption: mount the key, then encrypt the plain passwords in .env
+key_compose() {  # compose file
+  grep -q "$KEY_IN" "$1" && return 0
+  local tmp="$1.new"
+  awk -v env="      NFIFORGE_KEY_FILE: $KEY_IN" -v key="      - ./secret.key:$KEY_IN:ro" '
+    /^    environment:$/ { print; print env; next }
+    /^      - \.\/data:\/data$/ { print; print key; next }
+    { print }' "$1" > "$tmp" && mv "$tmp" "$1"
+  [[ $(grep -c "$KEY_IN" "$1") == 2 ]] || warn "couldn't add secret.key to $1; passwords stay plain (see README, Security)"
+}
+encrypt_env() {
+  local tmp="$DIR/.env.new" line value changed="" re="^(NFIFORGE_PW_[0-9]+)='(.*)'$"
+  (umask 077 && : > "$tmp")
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line =~ $re && ${BASH_REMATCH[2]} != enc:* ]]; then
+      local name=${BASH_REMATCH[1]}
+      value=$(enc_pw "${BASH_REMATCH[2]}")
+      [[ $value == enc:* ]] && changed=1
+      line="$name='$value'"
+    fi
+    printf '%s\n' "$line" >> "$tmp"
+  done < "$DIR/.env"
+  if [[ -n $changed ]]; then mv "$tmp" "$DIR/.env" && chmod 600 "$DIR/.env" && ok "bot passwords in .env are encrypted now"
+  else rm -f "$tmp"; fi
+}
+
 # one bot's questions; sets BOT_NAME BOT_URL BOT_USER BOT_PW (login tested, retried until it works or you skip)
 ask_bot() {  # number default-url
   say ""
@@ -216,10 +256,13 @@ if [[ -n $ADD ]]; then
     fi
   }
   trap restore_add EXIT
+  make_key
+  key_compose "$DIR/docker-compose.yml"
+  encrypt_env
   [[ -z $(tail -c1 "$DIR/config.yaml") ]] || echo >> "$DIR/config.yaml"
   bot_yaml "$n" >> "$DIR/config.yaml"
   [[ -z $(tail -c1 "$DIR/.env") ]] || echo >> "$DIR/.env"
-  printf "NFIFORGE_PW_%s='%s'\n" "$n" "$BOT_PW" >> "$DIR/.env"
+  printf "NFIFORGE_PW_%s='%s'\n" "$n" "$(enc_pw "$BOT_PW")" >> "$DIR/.env"
   ok "added $BOT_NAME (backup of the old files: $BK)"
 elif [[ -n $UPDATE ]]; then
   # ===========================================================================
@@ -276,6 +319,11 @@ else
 fi
 VERSION=$(docker run --rm --entrypoint python "$IMAGE" -c "import nfiforge; print(nfiforge.__version__)")
 ok "image $IMAGE (v$VERSION)"
+make_key
+if [[ -n ${KEEP-} ]]; then
+  key_compose "$DIR/docker-compose.yml"
+  [[ -f $DIR/.env ]] && encrypt_env
+fi
 fi
 
 if [[ -z ${KEEP-} && -z $ADD ]]; then
@@ -333,7 +381,7 @@ if [[ -z ${KEEP-} && -z $ADD ]]; then
     n=$((n + 1))
     ask_bot "$n" "$DEFURL"
     BOTS_YAML+=$(bot_yaml "$n")$'\n'
-    ENV_LINES+="NFIFORGE_PW_$n='$BOT_PW'"$'\n'
+    ENV_LINES+="NFIFORGE_PW_$n='$(enc_pw "$BOT_PW")'"$'\n'
     yes_no "Add another bot" n || break
   done
 
@@ -342,13 +390,13 @@ if [[ -z ${KEEP-} && -z $ADD ]]; then
   # ===========================================================================
   umask 077
   cat > "$DIR/.env" <<EOF
-# nfiforge secrets: bot api passwords (owner-only file, never commit it)
+# nfiforge secrets: bot api passwords, encrypted with secret.key (owner-only file, never commit it)
 ${ENV_LINES}NFIFORGE_PORT=$PORT
 EOF
   chmod 600 "$DIR/.env"
   umask 022
   cat > "$DIR/config.yaml" <<EOF
-# NFIForge config (written by install.sh). Passwords live in .env next to this file.
+# NFIForge config (written by install.sh). Passwords live in .env next to this file, encrypted with secret.key.
 host: $BIND
 port: $PORT
 data_dir: /data
@@ -385,10 +433,12 @@ $HARDEN
     env_file: .env
     command: ["--config", "/config/config.yaml"]
     environment:
+      NFIFORGE_KEY_FILE: $KEY_IN
 $HOSTENV
     volumes:
       - ./config.yaml:/config/config.yaml:ro
       - ./data:/data
+      - ./secret.key:$KEY_IN:ro
 $HOSTMOUNTS
 $NETBLOCK
 EOF

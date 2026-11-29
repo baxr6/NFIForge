@@ -1,4 +1,4 @@
-# entry point: nfiforge [--config config.yaml] [init | service ... | update | user ... | pair ...]
+# entry point: nfiforge [--config config.yaml] [init | service ... | update | user ... | pair ... | encrypt]
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ import sys
 
 import uvicorn
 
-from nfiforge import cli, setup
+from nfiforge import cli, setup, vault
 from nfiforge.app import create_app
-from nfiforge.config import CONFIG_HOME, ConfigError, default_config, load_config
+from nfiforge.config import CONFIG_HOME, ConfigError, default_config, encrypt_inline_passwords, load_config
 
 
 def main() -> None:
@@ -34,7 +34,14 @@ def main() -> None:
   )
   service_parser.add_argument("action", choices=["install", "remove", "status"])
   commands.add_parser("update", help="install the newest release over this one and restart (pipx installs)")
+  commands.add_parser("encrypt", help="encrypt a bot password read from stdin with the key file (install.sh uses it)")
   args = parser.parse_args()
+  if args.cmd == "encrypt":
+    try:
+      print(vault.encrypt(sys.stdin.read().rstrip("\n")))
+    except vault.VaultError as e:
+      sys.exit(str(e))
+    return
   # init always sets up the per-user install unless told otherwise; the rest also find a ./config.yaml
   args.config = args.config or str(CONFIG_HOME / "config.yaml" if args.cmd == "init" else default_config())
   try:
@@ -50,6 +57,7 @@ def main() -> None:
   except ConfigError as e:
     sys.exit(str(e))
   logging.basicConfig(level=args.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+  encrypt_inline_passwords(args.config)
   try:
     config = load_config(args.config)
   except ConfigError as e:

@@ -19,10 +19,15 @@ Only the latest release gets fixes. Update with `./install.sh --update` (Docker)
   (Caddy, nginx) in front and keep NFIForge on 127.0.0.1; cookies are then marked Secure.
 - The container is read-only, drops all Linux capabilities and sees only `/proc`, `/sys/fs/cgroup` and the size of
   the root disk from the host: no Docker socket, no host files.
-- The bots' api logins in `.env` are the same ones FreqUI uses: NFIForge only trades on a bot when `write_actions` is
-  on and that bot's own `trading` switch is on, but anyone who reads `.env` can trade through freqtrade directly. Keep
-  it owner-only (the installer does), and give freqtrade's api server its own password rather than an exchange or
-  system one.
+- The bots' api logins are the same ones FreqUI uses: NFIForge only trades on a bot when `write_actions` is on and that
+  bot's own `trading` switch is on, but anyone with a login can trade through freqtrade directly. Give freqtrade's api
+  server its own password rather than an exchange or system one.
+- Those passwords are stored encrypted (AES-GCM) in `.env`, `config.yaml` and `bots.json`, with the key in a separate
+  owner-only `secret.key` (`~/nfiforge/secret.key`, or `~/.config/nfiforge/secret.key` for pipx). It isn't in
+  `data/` or `backups/`, so a copy of those files alone gives nothing away. Someone who can read the whole install
+  folder can still read the passwords: keep it owner-only. Plain passwords from older installs keep working and are
+  encrypted by `./install.sh --update` (Docker) or on the next start (pipx). Lose the key and the passwords have to be
+  typed in again.
 - Adding a bot from the UI sends its password to NFIForge: by default only allowed from the machine itself
   (`bot_editing`).
 - Failed sign-ins are limited to 5 per 5 minutes per address.

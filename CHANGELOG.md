@@ -3,6 +3,13 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Bot api passwords are stored encrypted in `.env`, `config.yaml` and `bots.json`, with the key in its own owner-only
+  `secret.key` (kept out of `data/` and `backups/`). Docker: `./install.sh --update` makes the key, mounts it and
+  encrypts the passwords already in `.env`. pipx: the key is made next to `config.yaml` and plain passwords there are
+  encrypted on the next start. Plain passwords keep working
+
 ## 1.1.11 (2026-11-29)
 
 - Releases now also go to PyPI: `pipx install nfiforge`. The `btcgate` extra is gone (PyPI refuses git links in a
