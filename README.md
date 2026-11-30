@@ -1,5 +1,7 @@
 # NFIForge
 
+<img src="https://raw.githubusercontent.com/baxr6/NFIForge/main/docs/screenshots/banner.jpg" alt="NFIForge: every freqtrade bot, one screen" width="920">
+
 [![CI](https://github.com/baxr6/NFIForge/actions/workflows/ci.yml/badge.svg)](https://github.com/baxr6/NFIForge/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/baxr6/NFIForge)](https://github.com/baxr6/NFIForge/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/nfiforge)](https://pypi.org/project/nfiforge/)
