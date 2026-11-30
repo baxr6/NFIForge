@@ -3,6 +3,11 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- BTCGate worker: candle files of coins that left the list more than 3 days ago are deleted (they built up, ~1,400
+  files and 165 MB for ~150 coins in use)
+
 ## 1.2.2 (2026-11-30)
 
 - BTCGate 2.40.4: the worker reads only new rows from its stores each 5m pass, about 40 % less CPU on ~150 coins
