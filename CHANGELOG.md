@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.2 (2026-11-30)
 
 - BTCGate 2.40.4: the worker reads only new rows from its stores each 5m pass, about 40 % less CPU on ~150 coins
   (uses about 120 MB more memory). pipx: `nfiforge update` updates BTCGate too
