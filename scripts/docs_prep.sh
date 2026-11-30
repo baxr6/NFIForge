@@ -29,14 +29,14 @@ front() {
   mv "$out/$1.tmp" "$out/$1"
 }
 front index.md "NFIForge: self-hosted dashboard for freqtrade bots" \
-  "Monitor all your freqtrade bots on one screen: live positions, P&L, risk, funding, signal radar and phone alerts. Self-hosted, with NostalgiaForInfinity extras."
+  "Monitor all your freqtrade bots on one screen: positions, P&L, risk, funding, signal radar and phone alerts. Self-hosted."
 front HELP.md "NFIForge help: using the freqtrade dashboard" \
-  "How to use NFIForge page by page: bots, positions, analytics, alerts, settings and the optional BTCGate market monitor."
+  "How to use NFIForge page by page: bots, positions, analytics, alerts, settings and BTCGate."
 front BTCGATE.md "BTCGate market monitor in NFIForge" \
-  "BTCGate labels the crypto market for every coin your freqtrade bots trade: turbulence, trend, volume and open interest spikes, announcement locks."
+  "BTCGate labels every coin your freqtrade bots trade: turbulence, trend, volume and open interest spikes."
 front ORDERFLOW.md "Order flow page: footprint and order book - NFIForge" \
-  "Design of the NFIForge order flow page: footprint charts and order book for one pair, from free public exchange data."
+  "The NFIForge order flow page: footprint chart and order book for one pair, from free exchange data."
 front SHARING.md "Sharing, viewer access and CSV export - NFIForge" \
-  "Design of NFIForge share links without amounts, per-user viewer access and CSV or Excel export."
+  "NFIForge share links without amounts, viewer accounts, and CSV or Excel export."
 front changelog.md "NFIForge changelog" \
   "Every NFIForge release and what changed in it."
