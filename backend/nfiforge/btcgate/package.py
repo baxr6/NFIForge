@@ -7,8 +7,8 @@ from __future__ import annotations
 import importlib.metadata
 import json
 
-# the one place the pin lives: pypi refuses git urls in package metadata, so it isn't an extra (BTCGate 2.40.3)
-PIN = "btcgate @ git+https://github.com/baxr6/BTCGate.git@060a6e1b742a3b113059ddad3769035d71532b0f"
+# the one place the pin lives: pypi refuses git urls in package metadata, so it isn't an extra (BTCGate 2.40.4)
+PIN = "btcgate @ git+https://github.com/baxr6/BTCGate.git@892e7e0bb9b132308b3f256cd8f954fa316f37b2"
 
 
 def pinned() -> str:

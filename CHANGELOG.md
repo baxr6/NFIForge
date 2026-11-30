@@ -5,6 +5,8 @@ Update an install with `./install.sh --update`.
 
 ## Unreleased
 
+- BTCGate 2.40.4: the worker reads only new rows from its stores each 5m pass, about 40 % less CPU on ~150 coins
+  (uses about 120 MB more memory). pipx: `nfiforge update` updates BTCGate too
 - The Exchange and Loop gauges and the status strip's API round trip now update live; before they only changed on a
   page reload
 - Lighter on the machine: logs are read 100 lines at a time (the whole buffer only when that isn't enough), state
