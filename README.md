@@ -9,8 +9,8 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://github.com/baxr6/NFIForge/blob/main/pyproject.toml)
 [![Docker image](https://img.shields.io/badge/docker-ghcr.io%2Fbaxr6%2Fnfiforge-2496ED?logo=docker&logoColor=white)](https://github.com/users/baxr6/packages/container/package/nfiforge)
 
-Self-hosted, real-time dashboard for [freqtrade](https://www.freqtrade.io/) bots, with extras for
-[NostalgiaForInfinity](https://github.com/iterativv/NostalgiaForInfinity) (NFI).
+Self-hosted, real-time dashboard to monitor all your [freqtrade](https://www.freqtrade.io/) bots on one screen, with
+extras for [NostalgiaForInfinity](https://github.com/iterativv/NostalgiaForInfinity) (NFI).
 
 Every bot you run gets its own tab: live positions, equity and today's P&L, risk and distance to liquidation, funding,
 NFI grind levels, and why a signal did or didn't trade. It works on a phone as a home-screen app, with push alerts when
@@ -129,7 +129,7 @@ password or sign out every device in **Settings → Account**. From the command 
 `nfiforge user add|list|password|remove`.
 Passwords are stored as scrypt hashes; sessions are HttpOnly cookies (30 days) of which only a hash is stored.
 
-## Add a bot
+## Add a freqtrade bot
 
 In the dashboard: **Manage Bots → + add bot** (test the login, then add; it shows up straight away). Bots
 added there can be edited or removed there; bots from `config.yaml` are listed but locked. By default this only works
@@ -298,7 +298,7 @@ are kept in `<data_dir>/btcgate/`: `btcgate.json` (BTCGate's settings, same sect
 `btcgate_secret.json` (owner-only: Coinalyze key, Telegram token and chat id). Without a Coinalyze key the direction
 label stays empty.
 
-## What works now
+## Features
 
 - **Trading**: a tab per bot with status, money, gauges, slot cards (liquidation distance, grind adds), today's P&L,
   BTC pulse and event stream; panels can be moved, resized and hidden.
@@ -327,7 +327,7 @@ label stays empty.
 - Read-only towards the bots unless trade actions are switched on (above). API tokens in log lines are masked.
 - Accounts with admin and viewer roles.
 
-## How it compares
+## How it compares to FreqUI and FTUI
 
 NFIForge is not a replacement for [FreqUI](https://github.com/freqtrade/frequi) and runs next to it. It reads the
 same REST API.
