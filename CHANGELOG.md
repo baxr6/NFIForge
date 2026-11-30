@@ -3,6 +3,15 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- The Exchange and Loop gauges and the status strip's API round trip now update live; before they only changed on a
+  page reload
+- Lighter on the machine: logs are read 100 lines at a time (the whole buffer only when that isn't enough), state
+  that hasn't changed isn't re-sent to the browser, and the equity clean-up no longer reads the whole table every
+  minute
+- Analytics and Trade History load every bot's trades at once instead of one bot after another
+
 ## 1.2.1 (2026-11-30)
 
 - Gauges moved to where they belong: Trading keeps the risk gauges and BTC RSI, the bot's round trip and loop time

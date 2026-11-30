@@ -287,9 +287,21 @@ class BotConnector:
       now = time.time()
       self.wl_changes.extend({"ts": now, "pair": pair, "change": "added"} for pair in sorted(new - old))
       self.wl_changes.extend({"ts": now, "pair": pair, "change": "removed"} for pair in sorted(old - new))
-    self.state[key] = value
     self.state["updated"][key] = time.time()
-    self.publish({"type": "state_diff", "bot": self.bot.name, "data": {key: value}})
+    # the gauges' loop time and round trip ride along with health and open trades
+    extra = {}
+    if key == "health":
+      extra["loop_s"] = self.state["loop_s"]
+    elif key == "status" and self.client.last_latency_ms is not None:
+      latency = round(self.client.last_latency_ms)
+      if latency != self.state["latency_ms"]:
+        extra["latency_ms"] = self.state["latency_ms"] = latency
+    if self.state.get(key) == value:  # unchanged (balance, profit, whitelist mostly): send only what moved
+      if extra and key != "health":
+        self.publish({"type": "state_diff", "bot": self.bot.name, "data": extra})
+      return
+    self.state[key] = value
+    self.publish({"type": "state_diff", "bot": self.bot.name, "data": {key: value, **extra}})
 
   def _fail(self, error: str, path: str | None = None) -> None:
     # one failed request (a dropped connection, one endpoint erroring) isn't the bot down: disconnected only when
@@ -366,7 +378,6 @@ class BotConnector:
         response = await self.client.get(path)
         self._set(key, shape(response) if shape else response)
         self._last_ok = time.time()
-        self.state["latency_ms"] = self.client.last_latency_ms
         if not self.state["connected"] or (self.state["error"] and self._err_path == path):
           self._err_path = None
           self.state.update(connected=True, error=None)
@@ -452,14 +463,20 @@ class BotConnector:
         await asyncio.to_thread(self.store.add_equity, self.bot.name, wallet_of(balance) or 0, open_pnl)
 
   async def _logs_loop(self) -> None:
-    # read freqtrade's last-1000-lines buffer every few seconds and keep what's new
+    # read freqtrade's last-1000-lines buffer every few seconds and keep what's new: the newest 100 lines, and the
+    # whole buffer at the start or when those 100 don't reach back to the last line kept
     last_ts, edge = 0.0, set()
     while not self._stopping:
       try:
-        response = await self.client.get("/logs", limit=1000)
+        limit = 1000 if not last_ts else 100
+        response = await self.client.get("/logs", limit=limit)
+        raw = response.get("logs") or []
+        if limit < 1000 and len(raw) == limit and _log_ts(raw[0][1]) > last_ts:
+          response = await self.client.get("/logs", limit=1000)
+          raw = response.get("logs") or []
         rows = [
-          [date, timestamp / 1000 if timestamp > 1e11 else timestamp, logger, level, SECRET.sub(r"\1•••", message)]
-          for date, timestamp, logger, level, message in response.get("logs") or []
+          [date, _log_ts(timestamp), logger, level, SECRET.sub(r"\1•••", message)]
+          for date, timestamp, logger, level, message in raw
         ]
         if rows and last_ts and rows[0][1] > last_ts:
           self._logs_gap = time.time()  # the oldest line returned is newer than the last one we have
@@ -685,6 +702,11 @@ class BotConnector:
       self.notify(self.bot.name, msg_type, data)
     if msg_type == "whitelist":
       self._set("whitelist", {"whitelist": msg.get("data")})
+
+
+def _log_ts(timestamp: float) -> float:
+  # freqtrade sends milliseconds; older versions seconds
+  return timestamp / 1000 if timestamp > 1e11 else timestamp
 
 
 def wallet_of(balance: dict[str, Any]) -> float | None:

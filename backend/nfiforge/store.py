@@ -85,7 +85,8 @@ class Store:
       connection.execute(
         "INSERT OR REPLACE INTO equity VALUES (?, ?, ?, ?)", (bot, timestamp or time.time(), wallet, open_pnl)
       )
-      connection.execute("DELETE FROM equity WHERE ts < ?", (time.time() - self.keep_days * 86400,))
+      # by bot: uses the (bot, ts) key instead of reading the whole table
+      connection.execute("DELETE FROM equity WHERE bot = ? AND ts < ?", (bot, time.time() - self.keep_days * 86400))
       connection.commit()
     finally:
       connection.close()

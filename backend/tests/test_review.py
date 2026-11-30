@@ -167,3 +167,62 @@ def test_closed_trade_wakes_history(fake):
   assert not connector._history_wake.is_set()
   connector._set("status", [{"trade_id": 1}, {"trade_id": 3}])
   assert connector._history_wake.is_set()
+
+
+async def test_logs_poll_reads_100_lines_and_misses_none(monkeypatch):
+  # the bot logs 0, 30 then 250 lines between polls: the small read covers 30, the 250 burst falls back to 1000
+  import asyncio
+
+  from nfiforge.connectors import freqtrade
+
+  connector = _connector("http://127.0.0.1:1")
+  buffer, limits, bursts = [], [], iter([0, 30, 250, 5])
+
+  def add(count):
+    for _ in range(count):
+      n = len(buffer)
+      buffer.append(["", 1_791_162_000_000 + n, "x", "INFO", f"line {n}"])
+
+  async def get(path, **params):
+    limits.append(params["limit"])
+    return {"logs": buffer[-params["limit"] :]}
+
+  real_sleep = asyncio.sleep
+
+  async def sleep(_seconds):
+    try:
+      add(next(bursts))
+    except StopIteration:
+      connector._stopping = True
+    await real_sleep(0)
+
+  add(1200)
+  monkeypatch.setattr(connector.client, "get", get)
+  monkeypatch.setattr(freqtrade.asyncio, "sleep", sleep)
+  await connector._logs_loop()
+  assert limits == [1000, 100, 100, 100, 1000, 100]
+  assert [entry[4] for entry in connector.logs_kept] == [f"line {n}" for n in range(200, 1485)]
+
+
+def test_unchanged_state_is_not_resent_and_gauges_ride_along():
+  from nfiforge.config import PollIntervals
+  from nfiforge.connectors.freqtrade import BotConnector
+
+  sent = []
+  connector = BotConnector(_cfg("http://127.0.0.1:1").bots[0], PollIntervals(), sent.append)
+  connector._set("balance", {"total": 1})
+  connector._set("balance", {"total": 1})
+  connector._set("health", {"last_process_ts": 100})
+  connector._set("health", {"last_process_ts": 106})
+  connector.client.last_latency_ms = 12.2
+  connector._set("status", [])  # no open trades before or after: only the round trip goes out
+  connector._set("status", [])
+  connector._set("status", [{"trade_id": 1}])
+  assert [list(message["data"]) for message in sent] == [
+    ["balance"],
+    ["health", "loop_s"],
+    ["health", "loop_s"],
+    ["latency_ms"],
+    ["status"],
+  ]
+  assert sent[2]["data"]["loop_s"] == 6 and sent[3]["data"]["latency_ms"] == 12
