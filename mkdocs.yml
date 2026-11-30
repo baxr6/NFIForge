@@ -3,8 +3,7 @@
 # local preview: bash scripts/docs_prep.sh && mkdocs serve
 site_name: NFIForge
 site_description: >-
-  Self-hosted, real-time dashboard for freqtrade bots, with NostalgiaForInfinity extras: live positions, risk,
-  funding, signal radar and phone alerts.
+  Self-hosted, real-time dashboard for all your freqtrade bots: positions, risk, funding, signal radar and phone alerts.
 site_url: https://baxr6.github.io/NFIForge/
 repo_url: https://github.com/baxr6/NFIForge
 repo_name: baxr6/NFIForge
