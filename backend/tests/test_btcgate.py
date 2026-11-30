@@ -125,6 +125,27 @@ def test_candle_gaps_filled_like_freqtrade():
   assert gap["close"] == gap["open"] == gap["high"] == gap["low"] == 2.5 and gap["volume"] == 0
 
 
+def test_candle_files_of_coins_gone_for_days_are_deleted(tmp_path):
+  pytest.importorskip("btcgate")
+  import os
+  import time
+
+  import pandas as pd
+  from nfiforge.btcgate.worker import EMPTY, STALE_DAYS, Candles
+
+  candles = Candles(None, None, tmp_path)
+  candles.frames = {(pair, "5m"): EMPTY for pair in ("BTC/USDT:USDT", "OLD/USDT:USDT", "NEW/USDT:USDT")}
+  for pair in ("BTC/USDT:USDT", "OLD/USDT:USDT", "NEW/USDT:USDT", "GONE/USDT:USDT"):
+    pd.DataFrame().to_pickle(candles._file(pair, "5m"))
+  old = time.time() - (STALE_DAYS + 1) * 86400
+  for pair in ("BTC/USDT:USDT", "OLD/USDT:USDT", "GONE/USDT:USDT"):
+    os.utime(candles._file(pair, "5m"), (old, old))
+  candles.drop({"BTC/USDT:USDT"})
+  # kept coin stays even with an old file, a coin left recently keeps its file, one gone for days loses it
+  assert sorted(path.name for path in tmp_path.glob("*.pkl")) == ["BTC_USDT_USDT-5m.pkl", "NEW_USDT_USDT-5m.pkl"]
+  assert list(candles.frames) == [("BTC/USDT:USDT", "5m")]
+
+
 def test_secret_settings_merge(tmp_path):
   pytest.importorskip("btcgate")
   from nfiforge.btcgate.settings import OFF

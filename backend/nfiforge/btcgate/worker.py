@@ -41,6 +41,7 @@ log = logging.getLogger("nfiforge.btcgate")
 
 TF_MS = {"5m": 300_000, "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
 KEEP = BTCGateEngine.STARTUP + 100  # candles kept per coin and timeframe
+STALE_DAYS = 3  # candle files of coins left this long are deleted
 EMPTY = pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
 # first start: the ledger on, nothing that needs other bots (the settings page comes later)
 # new installs watch the bots' coins: full (~150 coins) keeps a core busy, too much for a small vps
@@ -161,6 +162,13 @@ class Candles:
   def drop(self, keep: set[str]) -> None:
     for key in [frame_key for frame_key in self.frames if frame_key[0] not in keep]:
       del self.frames[key]
+    # files of coins gone for STALE_DAYS (kept coins are saved hourly); a coin back sooner still finds its candles
+    loaded = {self._file(pair, timeframe) for pair, timeframe in self.frames}
+    cutoff = time.time() - STALE_DAYS * 86400
+    for path in self.folder.glob("*.pkl"):
+      with contextlib.suppress(OSError):
+        if path not in loaded and path.stat().st_mtime < cutoff:
+          path.unlink()
 
   def save(self) -> None:
     for (pair, timeframe), df in list(self.frames.items()):
