@@ -13,6 +13,7 @@ docs_dir: .docs-build
 
 theme:
   name: material
+  custom_dir: overrides
   favicon: favicon.png
   logo: favicon.png
   palette:
