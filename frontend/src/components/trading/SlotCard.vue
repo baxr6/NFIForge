@@ -62,7 +62,6 @@ const mode = computed(() => (props.isNfi ? nfiMode(slotTrade.value?.enter_tag) :
 </template>
 
 <style scoped>
-/* slow pulse on empty slots so the page feels alive */
-.scan { background: var(--brand-b); animation: pulse 2s var(--ease) infinite; }
-@keyframes pulse { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); box-shadow: 0 0 10px var(--brand-b); } }
+/* steady glow: a nonstop pulse repainted every frame, heavy on machines without a gpu */
+.scan { background: var(--brand-b); box-shadow: 0 0 8px var(--brand-b); }
 </style>
