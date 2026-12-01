@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.4 (2026-12-01)
 
 - Lighter in the browser: chart line ends pulse only after new data instead of nonstop, and the dot on empty slots
   no longer pulses. Both redrew the Trading page every frame, heavy on a machine without a graphics card (a VPS)
