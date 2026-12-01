@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.3 (2026-12-01)
 
 - BTCGate worker: candle files of coins that left the list more than 3 days ago are deleted (they built up, ~1,400
   files and 165 MB for ~150 coins in use)
