@@ -1,7 +1,7 @@
 # Add next to your freqtrade compose file. network_mode host lets NFIForge reach bots on 127.0.0.1.
 services:
   nfiforge:
-    image: ghcr.io/OWNER/nfiforge:latest   # or: build: .
+    image: ghcr.io/baxr6/nfiforge:latest   # or: build: .
     network_mode: host
     volumes:
       - ./nfiforge:/data                    # config.yaml + NFIForge's own data
