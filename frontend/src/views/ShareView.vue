@@ -85,7 +85,7 @@ const calendar = computed(() => {
 <template>
   <div class="min-h-full p-3 sm:p-4 2xl:p-6 max-w-[1400px] mx-auto space-y-3">
     <header class="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <div class="h-6 w-6 rounded-md" style="background: linear-gradient(135deg, var(--brand-a), var(--brand-b))" />
+      <img src="/logo.png" alt="" class="h-6 w-6" style="filter: drop-shadow(0 0 6px var(--brand-glow))" />
       <h1 class="text-xl font-semibold">{{ page?.title || "Results" }}</h1>
       <span v-if="page" class="text-xs text-dim num">updated {{ new Date(page.ts).toLocaleTimeString("en-GB", { hour12: false }) }} · every 30 s</span>
       <span class="ml-auto" />

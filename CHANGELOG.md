@@ -3,6 +3,11 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- New logo: glowing glass candles on a dark blue tile, in the sidebar, sign-in page, browser tab, phone app icon
+  and docs site
+
 ## 1.2.4 (2026-12-01)
 
 - Lighter in the browser: chart line ends pulse only after new data instead of nonstop, and the dot on empty slots

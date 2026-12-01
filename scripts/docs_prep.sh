@@ -7,7 +7,7 @@ out=.docs-build
 rm -rf "$out" && mkdir -p "$out"
 
 cp -r docs/. "$out/"
-cp frontend/public/favicon.png "$out/favicon.png"
+cp frontend/public/favicon.png frontend/public/logo.png "$out/"
 
 # home page: the README, with links that point into docs/ made relative to the site
 sed -e 's#](docs/#](#g' \
