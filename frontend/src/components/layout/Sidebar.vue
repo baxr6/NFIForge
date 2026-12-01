@@ -18,7 +18,7 @@ const botsAll = computed(() => Object.keys(live.bots).length)
 <template>
   <aside class="w-56 shrink-0 border-r border-line bg-panel flex-col">
     <div class="px-4 py-4 flex items-center gap-2">
-      <div class="h-6 w-6 rounded-md" style="background: linear-gradient(135deg, var(--brand-a), var(--brand-b)); box-shadow: 0 0 14px var(--brand-glow)" />
+      <img src="/logo.png" alt="" class="h-6 w-6" style="filter: drop-shadow(0 0 6px var(--brand-glow))" />
       <span class="font-semibold tracking-wide">NFIForge</span>
       <span class="text-[10px] num text-faint mt-0.5">v{{ version }}</span>
     </div>

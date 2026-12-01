@@ -23,7 +23,7 @@ async function submit() {
   <div class="h-full grid place-items-center p-4">
     <form class="panel p-6 w-full max-w-sm space-y-4" @submit.prevent="submit">
       <div class="flex items-center gap-2">
-        <div class="h-6 w-6 rounded-md" style="background: linear-gradient(135deg, var(--brand-a), var(--brand-b))" />
+        <img src="/logo.png" alt="" class="h-6 w-6" style="filter: drop-shadow(0 0 6px var(--brand-glow))" />
         <span class="font-semibold">NFIForge</span>
       </div>
       <template v-if="auth.hasUsers">
