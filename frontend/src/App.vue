@@ -6,6 +6,7 @@ import LoginGate from "@/components/layout/LoginGate.vue"
 import BottomNav from "@/components/layout/BottomNav.vue"
 import { provideTrading } from "@/lib/trading"
 import { watchUpdates } from "@/lib/update"
+import { wide } from "@/lib/viewport"
 import { storeToRefs } from "pinia"
 import { useAuth } from "@/stores/auth"
 import { useLive } from "@/stores/live"
@@ -19,8 +20,21 @@ const settings = useSettings()
 const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
+const mobileMenu = ref<HTMLDialogElement | null>(null)
 const auth = useAuth()
 const pairNote = ref("")
+
+function openMenu() {
+  if (!mobileMenu.value) return
+  mobileMenu.value.showModal()
+  menuOpen.value = true
+}
+
+function closeMenu() {
+  mobileMenu.value?.close()
+  menuOpen.value = false
+}
+
 // a share link (/s/<code>) opens without an account, and with nothing else of NFIForge
 const shareCode = location.pathname.match(/^\/s\/([^/]+)/)?.[1]
 // a phone link signs in by itself; otherwise sign in first
@@ -36,8 +50,8 @@ onMounted(async () => {
 watch(() => settings.s?.colorblind, (on) => document.documentElement.classList.toggle("cb", !!on), { immediate: true })
 // newer release notice: admins only (they're the ones who can update)
 watch(() => auth.isAdmin, (admin) => watchUpdates(admin), { immediate: true })
-// close the phone menu after picking a page
-watch(() => route.path, () => (menuOpen.value = false))
+watch(() => route.path, closeMenu)
+watch(wide, (isWide) => { if (isWide) closeMenu() })
 // a page this account may not open (an old link, a bookmark) goes to Trading
 watch([() => route.meta.section, () => auth.user], ([section]) => { if (auth.user && !auth.can(section as string | undefined)) router.replace("/trading") })
 </script>
@@ -50,8 +64,17 @@ watch([() => route.meta.section, () => auth.user], ([section]) => { if (auth.use
   <div v-else class="flex h-full">
     <!-- desktop: fixed sidebar; phone/narrow: slide-in menu, opened from the tab bar's More -->
     <Sidebar class="hidden lg:flex" />
-    <div v-if="menuOpen" class="fixed inset-0 z-40 bg-black/60 lg:hidden" @click="menuOpen = false" />
-    <Sidebar v-if="menuOpen" class="fixed inset-y-0 left-0 z-50 flex lg:hidden shadow-2xl safe-y" />
+    <dialog id="mobile-menu" ref="mobileMenu" aria-label="More pages"
+      class="mobile-menu fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-56 max-w-full bg-transparent p-0 text-ink shadow-2xl"
+      @click.self="closeMenu" @cancel.prevent="closeMenu">
+      <Sidebar class="flex h-full w-full border-r-0 border-l safe-y" @navigate="closeMenu">
+        <template #header-action>
+          <button type="button" autofocus aria-label="Close menu"
+            class="ml-auto grid size-11 shrink-0 place-items-center rounded-md text-2xl leading-none text-dim hover:bg-hover hover:text-ink"
+            @click="closeMenu">×</button>
+        </template>
+      </Sidebar>
+    </dialog>
 
     <div class="flex-1 flex flex-col min-w-0">
       <header class="lg:hidden flex items-center gap-3 px-3 py-2 border-b border-line bg-panel">
@@ -61,7 +84,22 @@ watch([() => route.meta.section, () => auth.user], ([section]) => { if (auth.use
       <main class="flex-1 overflow-auto p-3 sm:p-4 2xl:p-6">
         <RouterView />
       </main>
-      <BottomNav class="lg:hidden" :menu-open="menuOpen" @more="menuOpen = !menuOpen" />
+      <BottomNav class="lg:hidden" :menu-open="menuOpen" @more="openMenu" />
     </div>
   </div>
 </template>
+
+<style scoped>
+.mobile-menu::backdrop { background: rgb(0 0 0 / 60%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-menu {
+    transform: translateX(100%);
+    transition: transform 180ms ease-out, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+  .mobile-menu[open] { transform: translateX(0); }
+  @starting-style {
+    .mobile-menu[open] { transform: translateX(100%); }
+  }
+}
+</style>
