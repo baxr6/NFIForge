@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.6 (2026-12-05)
 
 - On phones, the More menu opens from the right and has a close button.
 
