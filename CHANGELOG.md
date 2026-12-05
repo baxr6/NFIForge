@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.8 (2026-12-05)
 
 - Signal Radar: signals skipped because the bot filled its last slots in the same candle now show "all N slots full" instead of "no reason found".
 
