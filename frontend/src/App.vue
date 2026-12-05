@@ -21,6 +21,7 @@ const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
 const mobileMenu = ref<HTMLDialogElement | null>(null)
+let pressedBackdrop = false
 const auth = useAuth()
 const pairNote = ref("")
 
@@ -33,6 +34,17 @@ function openMenu() {
 function closeMenu() {
   mobileMenu.value?.close()
   menuOpen.value = false
+  pressedBackdrop = false
+}
+
+// A drag from inside the menu can dispatch its click on the dialog itself.
+function onMenuPointerDown(event: PointerEvent) {
+  pressedBackdrop = event.target === mobileMenu.value
+}
+
+function onMenuClick(event: MouseEvent) {
+  if (pressedBackdrop && event.target === mobileMenu.value) closeMenu()
+  pressedBackdrop = false
 }
 
 // a share link (/s/<code>) opens without an account, and with nothing else of NFIForge
@@ -63,11 +75,11 @@ watch([() => route.meta.section, () => auth.user], ([section]) => { if (auth.use
   <ShareView v-else-if="auth.percent" src="/api/view" :user="auth.user.username" @sign-out="auth.logout()" />
   <div v-else class="flex h-full">
     <!-- desktop: fixed sidebar; phone/narrow: slide-in menu, opened from the tab bar's More -->
-    <Sidebar class="hidden lg:flex" />
+    <Sidebar class="hidden border-r lg:flex" />
     <dialog id="mobile-menu" ref="mobileMenu" aria-label="More pages"
-      class="mobile-menu fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-56 max-w-full bg-transparent p-0 text-ink shadow-2xl"
-      @click.self="closeMenu" @cancel.prevent="closeMenu">
-      <Sidebar class="flex h-full w-full border-r-0 border-l safe-y" @navigate="closeMenu">
+      class="mobile-menu fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none max-w-full bg-transparent p-0 text-ink shadow-2xl"
+      @pointerdown="onMenuPointerDown" @click="onMenuClick" @cancel.prevent="closeMenu">
+      <Sidebar class="flex h-full w-full border-l safe-y pr-[env(safe-area-inset-right)]" @navigate="closeMenu">
         <template #header-action>
           <button type="button" autofocus aria-label="Close menu"
             class="ml-auto grid size-11 shrink-0 place-items-center rounded-md text-2xl leading-none text-dim hover:bg-hover hover:text-ink"
@@ -90,6 +102,7 @@ watch([() => route.meta.section, () => auth.user], ([section]) => { if (auth.use
 </template>
 
 <style scoped>
+.mobile-menu { width: calc(14rem + env(safe-area-inset-right)); }
 .mobile-menu::backdrop { background: rgb(0 0 0 / 60%); }
 
 @media (prefers-reduced-motion: no-preference) {
