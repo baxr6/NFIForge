@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.9 (2026-12-05)
 
 - Signal Radar: a signal row lists only its own side's guards (a long no longer shows "short protections" off). Candles with no signal still list every guard that is off.
 
