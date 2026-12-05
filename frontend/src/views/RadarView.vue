@@ -32,7 +32,10 @@ const GUARD_LABEL: Record<string, string> = {
   global_protections_long_pump: "long pump guard", global_protections_long_dump: "long dump guard",
   global_protections_short_pump: "short pump guard", global_protections_short_dump: "short dump guard",
 }
-const guardsOff = (mask: number) => (view.value?.guards ?? []).filter((_, i) => mask & (1 << i)).map((guard) => GUARD_LABEL[guard] ?? guard)
+// a signal's own side only (the other side's guards don't block it); a guard-only cell shows them all
+const guardsOff = (mask: number, side = "") => (view.value?.guards ?? [])
+  .filter((guard, i) => mask & (1 << i) && (!side || guard.includes(side === "S" ? "short" : "long")))
+  .map((guard) => GUARD_LABEL[guard] ?? guard)
 
 const WINDOWS: [string, number][] = [["1h", 3600], ["4h", 14400], ["12h", 43200], ["24h", 86400], ["3d", 259200], ["7d", 604800]]
 const win = ref(14400)
@@ -66,7 +69,7 @@ const when = (time: number) => new Date(time * 1000).toLocaleString("en-GB", { t
 const left = (time: number) => `${((time - start.value) / win.value) * 100}%`
 const width = (cell: Cell) => `max(3px, ${(((view.value?.seconds ?? 300) * (cell[6] ?? 1)) / win.value) * 100}%)`
 function tip(pair: string, cell: Cell) {
-  const guards = guardsOff(cell[5])
+  const guards = guardsOff(cell[5], cell[1])
   const sig = cell[1] ? `${cell[1] === "S" ? "short" : "long"} · tag ${cell[2] || "–"} · ${LABEL[cell[3]] ?? cell[3]}${cell[4] ? `: ${cell[4]}` : ""}` : "no signal"
   const run = cell[6] > 1 ? ` (${cell[6]} candles)` : ""
   return `${pair} · ${when(cell[0])}${run}\n${sig}${guards.length ? `\nguards off: ${guards.join(", ")}` : ""}`
@@ -128,7 +131,7 @@ const coin = (pair: string) => pair.split("/")[0]
               <td class="pr-2"><button class="hover:text-brand-b" @click="openChart(entry.pair)">{{ coin(entry.pair) }}</button></td>
               <td class="pr-2" :class="entry.c[1] === 'S' ? 'text-down' : 'text-up'">{{ entry.c[1] === "S" ? "short" : "long" }} · {{ entry.c[2] || "–" }}</td>
               <td><span class="inline-block w-2 h-2 rounded-sm mr-1" :class="TONE[entry.c[3]]" />{{ LABEL[entry.c[3]] ?? entry.c[3] }}<span v-if="entry.c[4]" class="text-dim">: {{ entry.c[4] }}</span>
-                <span v-if="guardsOff(entry.c[5]).length" class="text-down"> · guards off: {{ guardsOff(entry.c[5]).join(", ") }}</span></td>
+                <span v-if="guardsOff(entry.c[5], entry.c[1]).length" class="text-down"> · guards off: {{ guardsOff(entry.c[5], entry.c[1]).join(", ") }}</span></td>
             </tr>
             <tr v-if="!latest.length"><td colspan="4" class="py-4 text-center text-faint">no signals in this window</td></tr>
           </tbody>
