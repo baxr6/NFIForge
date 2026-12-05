@@ -831,18 +831,19 @@ def test_radar_outcomes():
     {"trade_id": 1, "pair": "A/USDT", "is_short": False, "open_timestamp": ms(start + seconds + 5)},
     {"trade_id": 2, "pair": "B/USDT", "open_timestamp": ms(start - 3600), "close_timestamp": None},
     {"trade_id": 3, "pair": "X/USDT", "open_timestamp": ms(start - 3600), "close_timestamp": ms(now)},
+    {"trade_id": 4, "pair": "Y/USDT", "open_timestamp": ms(start + 2 * seconds + 5)},  # next pass: no slot then
   ]
   logs = [["", start + seconds + 10, "NFI", "INFO", "[x] Cancelling entry for C/USDT due to insufficient free slots."]]
-  state = {"config": {"timeframe": "5m", "max_open_trades": 3}, "locks": {"locks": []}}
+  state = {"config": {"timeframe": "5m", "max_open_trades": 4.0}, "locks": {"locks": []}}  # freqtrade sends a float
   view = radar.view(state, trades, logs, now)
   got = {pair: (cells[0][3], cells[0][4]) for pair, cells in view["pairs"].items()}
   assert got["A/USDT"] == ("traded", "")
   assert got["B/USDT"][1] == "already in a trade on this pair"
   assert got["C/USDT"] == ("blocked", "strategy: insufficient free slots")
   assert got["E/USDT"][0] == "not taken" and got["F/USDT"][0] == "pending"
-  assert got["D/USDT"][0] == "not taken"  # 2 open of 3: not full
-  state["config"]["max_open_trades"] = 2.0  # freqtrade sends a float
-  assert radar.view(state, trades, logs, now)["pairs"]["D/USDT"][0][3:5] == ["blocked", "all 2 slots full"]
+  assert got["D/USDT"][0] == "not taken"  # 2 open + A in the same pass = 3 of 4 (Y opens a pass later)
+  state["config"]["max_open_trades"] = 3
+  assert radar.view(state, trades, logs, now)["pairs"]["D/USDT"][0][3:5] == ["blocked", "all 3 slots full"]
   # freqtrade's own refusals: low balance, an entry order that never filled (a long exit's cancel doesn't count)
   low = "Unable to create trade for E/USDT: Available balance (5.1 USDT) is lower than stake amount (85.0 USDT)"
   logs2 = [["", start + seconds + 3, "freqtrade.freqtradebot", "WARNING", low]]

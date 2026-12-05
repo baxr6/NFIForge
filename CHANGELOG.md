@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Signal Radar: signals skipped because the bot filled its last slots in the same candle now show "all N slots full" instead of "no reason found".
+
 ## 1.2.7 (2026-12-05)
 
 - Pause entries warning now says grind buys are paused too (exits, de-risk and stops still run).

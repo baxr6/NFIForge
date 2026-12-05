@@ -168,7 +168,9 @@ class Radar:
       for lock_pair, lock_start, lock_end in locks:
         if lock_pair in (pair, "*") and lock_start <= decide <= lock_end:
           return "blocked", "pair locked"
-      if max_open and sum(1 for _, _, opened, closed in spans if opened <= decide < closed) >= max_open:
+      # trades opened in the same pass (before the next candle closes) took slots too; freqtrade logs nothing then
+      taken = sum(1 for _, _, opened, closed in spans if opened < decide + seconds and closed > decide)
+      if max_open and taken >= max_open:
         return "blocked", f"all {max_open} slots full"
       return "not taken", "no reason found in trades, locks or logs (strategy check or exchange)"
 
