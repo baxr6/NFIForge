@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- On phones, the More menu opens from the right and has a close button.
+
 ## 1.2.5 (2026-12-02)
 
 - New logo: glowing glass candles on a dark blue tile, in the sidebar, sign-in page, browser tab, phone app icon
