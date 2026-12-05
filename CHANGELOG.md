@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Signal Radar: a signal row lists only its own side's guards (a long no longer shows "short protections" off). Candles with no signal still list every guard that is off.
+
 ## 1.2.8 (2026-12-05)
 
 - Signal Radar: signals skipped because the bot filled its last slots in the same candle now show "all N slots full" instead of "no reason found".
