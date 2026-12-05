@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from "vue"
+import { computed, reactive } from "vue"
 import AreaChart from "@/components/charts/AreaChart.vue"
 import StatCard from "@/components/trading/StatCard.vue"
 import { useFiat } from "@/lib/fiat"
@@ -10,6 +10,9 @@ import { useTrading } from "@/lib/trading"
 const props = defineProps<{ card: "equity" | "open" | "today" | "net" | "winrate" | "notional" | "stake" | "drawdown" | "expectancy" }>()
 const trading = reactive(useTrading())
 const fiat = useFiat(() => trading.quote)
+const displayEquity = computed(() => fiat.amount(trading.equity))
+const displayNet = computed(() => fiat.change(trading.profit.profit_all_coin))
+const referenceDate = computed(() => fiat.rate.value?.reference_date)
 </script>
 
 <template>
@@ -19,12 +22,15 @@ const fiat = useFiat(() => trading.quote)
       <span class="num">start {{ money(trading.start) }}</span>
     </div>
     <div class="num text-3xl 2xl:text-4xl font-semibold mt-1">{{ money(trading.equity) }} <span class="text-sm text-dim font-normal">{{ trading.quote }}</span></div>
-    <div v-if="fiat.on.value" class="num text-sm text-dim" :title="fiat.note.value">≈ {{ fiat.amount(trading.equity) }}</div>
+    <div v-if="displayEquity" class="num text-sm text-dim break-words" :title="fiat.note.value">≈ {{ displayEquity }}</div>
+    <div v-else-if="fiat.unavailable.value" class="text-xs text-faint">Display currency rate unavailable</div>
     <div class="flex flex-wrap gap-x-4 text-xs num mt-1">
-      <span :class="tone(trading.profit.profit_all_coin)">{{ signed(trading.profit.profit_all_coin) }} since start<template v-if="fiat.on.value"> ({{ fiat.change(trading.profit.profit_all_coin) }})</template></span>
+      <span :class="tone(trading.profit.profit_all_coin)">{{ signed(trading.profit.profit_all_coin) }} since start<template v-if="displayNet"> ({{ displayNet }})</template></span>
       <span class="text-dim">wallet {{ money(trading.wallet) }}</span>
     </div>
-    <div v-if="fiat.on.value" class="text-[10px] text-faint num mt-0.5">{{ fiat.note.value }}</div>
+    <div v-if="fiat.on.value" class="text-[10px] text-faint num mt-0.5">
+      {{ fiat.note.value }}<template v-if="referenceDate"> · <span class="whitespace-nowrap">FX reference {{ referenceDate }}</span></template>
+    </div>
     <div class="flex-1 min-h-[60px]">
       <AreaChart v-if="trading.eqHist.length > 1" :data="trading.eqHist" mode="equity" height="fill" />
       <div v-else class="h-full grid place-items-center text-xs text-faint">equity history builds up from now (one point a minute)</div>

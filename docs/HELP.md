@@ -303,9 +303,12 @@ them.
 | Account | your password; sign out every device |
 | Phone alerts | push on this device, test message |
 | Users | add, remove and change role (admins) |
-| General | local time zone, when the trading day starts, display currency (AUD, USD, EUR, GBP, CAD, CHF, JPY, at the live USDT rate; display only) |
+| General | local time zone, when the trading day starts, and ISO 4217 display currency for USDT equity and P&L |
 | Alerts | the alert levels above, keep trade events, desktop pop-ups |
 | Gauges | which risk / BTC RSI gauges Trading shows and which bot gauges Bot Health shows; warn / danger levels for all (the Server page always shows the machine's) |
+
+Trading shows the converted equity below the main USDT value. For currencies without a configured direct USDT market,
+the estimate uses the USDT/USD market rate and a Frankfurter reference rate, with the reference date shown on the card.
 
 Some settings live only in `config.yaml` and need a restart:
 

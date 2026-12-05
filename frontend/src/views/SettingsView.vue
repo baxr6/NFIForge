@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue"
+import { computed, onMounted, ref } from "vue"
 import AccountSection from "@/components/settings/AccountSection.vue"
 import AuditSection from "@/components/settings/AuditSection.vue"
 import OrderflowSection from "@/components/settings/OrderflowSection.vue"
 import PhoneAlerts from "@/components/settings/PhoneAlerts.vue"
 import SharesSection from "@/components/settings/SharesSection.vue"
 import UsersSection from "@/components/settings/UsersSection.vue"
-import { FIATS } from "@/lib/fiat"
+import { currencyLabel } from "@/lib/fiat"
 import { features } from "@/lib/features"
 import { GAUGES } from "@/lib/gauges"
 import { useAuth } from "@/stores/auth"
@@ -15,6 +15,18 @@ import { useSettings } from "@/stores/settings"
 // settings saved on the server: same on every device
 const settings = useSettings()
 const auth = useAuth()
+const currencies = ref<{ code: string; label: string }[]>([])
+const currenciesFailed = ref(false)
+onMounted(async () => {
+  try {
+    const response = await fetch("/api/fx/currencies")
+    if (!response.ok) throw new Error("Could not load currencies")
+    const body: { currencies: string[] } = await response.json()
+    currencies.value = body.currencies.map((code) => ({ code, label: currencyLabel(code) }))
+  } catch {
+    currenciesFailed.value = true
+  }
+})
 const groups = computed(() => (["server", "bot", "risk", "market"] as const).map((group) => ({ g: group, items: GAUGES.filter((gauge) => gauge.group === group) })))
 const groupTitle: Record<string, string> = { server: "Server", bot: "Bot", risk: "Risk", market: "Market" }
 
@@ -62,11 +74,17 @@ function num(value: string) {
               <option value="utc">00:00 UTC</option><option value="freqtrade">freqtrade's day</option>
             </select>
           </label>
-          <label class="text-sm text-dim">Also show USDT money in
+          <label class="min-w-0 text-sm text-dim">Also show USDT money in
             <select v-model="settings.s.fiat" class="mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 text-ink">
-              <option :value="null">off</option><option v-for="currency in FIATS" :key="currency" :value="currency">{{ currency }}</option>
+              <option :value="null">off</option>
+              <option v-if="settings.s.fiat && !currencies.length" :value="settings.s.fiat">{{ currencyLabel(settings.s.fiat) }}</option>
+              <option v-for="currency in currencies" :key="currency.code" :value="currency.code">
+                {{ currency.label }}
+              </option>
             </select>
-            <span class="block text-xs text-faint mt-1">at the live USDT market rate (Kraken; BTC Markets backup for AUD), equity and P&amp;L cards</span>
+            <span class="block text-xs text-faint mt-1">
+              {{ currenciesFailed ? "Could not load the currency list." : "Display only. Currencies without a direct USDT market use an estimated conversion." }}
+            </span>
           </label>
         </div>
         <div class="mt-4 flex items-center gap-3">

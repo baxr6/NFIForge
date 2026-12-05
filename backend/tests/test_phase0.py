@@ -141,16 +141,22 @@ async def test_settings_persist(fake, tmp_path):
   async with app.router.lifespan_context(app), httpx.AsyncClient(transport=transport, base_url="http://t") as client:
     await _signin(app, client)
     settings = (await client.get("/api/settings")).json()
+    currencies = (await client.get("/api/fx/currencies")).json()["currencies"]
+    assert {"AUD", "OMR"} <= set(currencies)
+    assert {"SLE", "VED", "XAU", "XCG", "ZWG"}.isdisjoint(currencies)
     assert settings["gauges"]["cpu"]["enabled"] and settings["gauges"]["stake_used"]["enabled"]
     settings["gauges"]["cpu"]["enabled"] = False
     settings["gauges"]["ram"]["warn"] = 60
     settings["gauges"]["cpu"]["style"] = "segment"
+    settings["fiat"] = "omr"
     settings["layouts"]["trading"] = {"items": [{"i": "status", "x": 0, "y": 0, "w": 12, "h": 2}], "hidden": ["events"]}
     assert (await client.put("/api/settings", json=settings)).status_code == 200
+    assert (await client.put("/api/settings", json={**settings, "fiat": "XXX"})).status_code == 422
   again = create_app(config).state.settings.settings
   assert again.gauges["cpu"].enabled is False and again.gauges["ram"].warn == 60
   assert again.layouts["trading"]["hidden"] == ["events"]
   assert again.gauges["cpu"].style == "segment" and again.gauges["ram"].style is None
+  assert again.fiat == "OMR"
 
 
 async def test_trading_page_data(fake, tmp_path):
