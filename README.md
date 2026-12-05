@@ -256,7 +256,7 @@ sell the level again at its own target.
 
 ## Bot control
 
-With the same two switches, admins can **pause entries** (open trades are still managed), **start**, **stop** (open
+With the same two switches, admins can **pause entries** (exits, de-risk and stops still run; grind buys are paused), **start**, **stop** (open
 trades are not managed while stopped) or **reload config** (re-reads the config and strategy files), from Bot Health or
 the **control** button on the Trading page's Bot card. On a live bot the bot's name is typed to confirm; every click is
 logged with the trade actions.

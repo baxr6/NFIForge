@@ -814,7 +814,7 @@ def create_app(config: AppConfig) -> FastAPI:
       accept=_coin(trade["pair"]),
     )
 
-  # bot control: pause = no new entries (open trades still managed), start = resume, stop = the bot loop stops (open
+  # bot control: pause = no new entries or grind buys (exits still run), start = resume, stop = the bot loop stops (open
   # trades not managed), reload_config = re-read config + strategy. on a live bot the bot's name is typed back
   CONTROL = {"pause": "pause entries", "start": "start", "stop": "stop", "reload_config": "reload config"}
 

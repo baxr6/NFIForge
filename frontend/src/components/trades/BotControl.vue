@@ -14,7 +14,7 @@ const pick = ref<Act | null>(null)
 const sent = ref("")
 
 const INFO: Record<Act, { label: string; lines: string[]; warn: string }> = {
-  pause: { label: "pause entries", lines: ["pause entries: no new trades"], warn: "Open trades are still managed (exits, grinds, stops)." },
+  pause: { label: "pause entries", lines: ["pause entries: no new trades"], warn: "Exits, de-risk and stops still run; grind buys are paused." },
   start: { label: "start", lines: ["start the bot (new entries on again)"], warn: "" },
   stop: { label: "stop", lines: ["stop the bot loop"], warn: "Open trades are NOT managed while stopped: no exits, no grinds. Only stop orders already on the exchange stay." },
   reload_config: { label: "reload config", lines: ["reload config and strategy files"], warn: "If the config or strategy file has an error the bot stays stopped." },
