@@ -1,7 +1,17 @@
+import json
+
 import httpx
 import pytest
 from nfiforge import fx
 from nfiforge.fx import Fx
+from nfiforge.settings import SettingsStore
+
+
+@pytest.mark.parametrize("code", ["SLE", "XCG", "ZWG"])
+def test_saved_omitted_currency_loads_as_off(tmp_path, code):
+  (tmp_path / "settings.json").write_text(json.dumps({"fiat": code, "timezone": "local"}))
+  settings = SettingsStore(tmp_path).settings
+  assert settings.fiat is None and settings.timezone == "local"
 
 
 async def test_rate_mid_fallback_and_stale(monkeypatch):
@@ -44,4 +54,44 @@ async def test_rate_mid_fallback_and_stale(monkeypatch):
   now[0] += 200
   assert (await rates.rate("EUR")) is None
   with pytest.raises(ValueError):
-    await rates.rate("NZD")
+    await rates.rate("XXX")
+
+
+async def test_reference_conversion_reuses_rates_and_expires(monkeypatch):
+  now = [1_796_428_800.0]  # 2026-12-05 UTC
+  calls = []
+  market_up = [True]
+  monkeypatch.setattr(fx.time, "time", lambda: now[0])
+
+  async def get(self, url, params=None):
+    calls.append(url)
+    request = httpx.Request("GET", url)
+    if params == {"pair": "USDTUSD"}:
+      if not market_up[0]:
+        raise httpx.ConnectError("down", request=request)
+      return httpx.Response(200, json={"result": {"USDTUSD": {"a": ["0.99"], "b": ["0.97"]}}}, request=request)
+    currency = url.rsplit("/", 1)[-1]
+    return httpx.Response(
+      200, json={"base": "USD", "quote": currency, "date": "2026-12-05", "rate": 0.3845}, request=request,
+    )
+
+  monkeypatch.setattr(httpx.AsyncClient, "get", get)
+  rates = Fx()
+  omr = await rates.rate("omr")
+  assert omr["rate"] == pytest.approx(0.98 * 0.3845)
+  assert omr["reference_date"] == "2026-12-05" and omr["source"] == "kraken + Frankfurter"
+  assert await rates.rate("OMR") == omr and len(calls) == 2
+  assert (await rates.rate("INR"))["currency"] == "INR" and len(calls) == 3  # reuse USDT/USD
+  with pytest.raises(ValueError):
+    await rates.rate("VED")
+  assert len(calls) == 3
+
+  now[0] += fx.FRESH_S + 1
+  assert (await rates.rate("OMR"))["rate"] == omr["rate"] and len(calls) == 4  # reuse the reference
+  market_up[0] = False
+  now[0] += fx.STALE_S + 1
+  assert await rates.rate("OMR") is None
+
+  market_up[0] = True
+  now[0] += 8 * 86400
+  assert await rates.rate("OMR") is None  # a new market price can't refresh an old reference date
