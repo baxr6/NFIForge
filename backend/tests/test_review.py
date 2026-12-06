@@ -291,3 +291,27 @@ async def test_pulse_uses_5m_candles_for_other_timeframes(fake):
     "timeframe": "1h",
   }
   assert await connector._btc_rows() == ("BTC/USDT:USDT", []) and asked == ["5m"]
+
+
+async def test_password_checks_run_off_the_event_loop(fake, tmp_path, monkeypatch):
+  # scrypt takes ~50 ms: on the event loop it stalled every request and live message meanwhile
+  import threading
+
+  _, url, _ = fake
+  from nfiforge import app as app_module
+
+  where: list[bool] = []
+  real = app_module.check_login
+
+  def check_login(user, password):
+    where.append(threading.current_thread() is threading.main_thread())
+    return real(user, password)
+
+  monkeypatch.setattr(app_module, "check_login", check_login)
+  config = _cfg(url)
+  config.data_dir = str(tmp_path)
+  app = app_module.create_app(config)
+  transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1))
+  async with app.router.lifespan_context(app), httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+    await _signin(app, client)
+  assert where == [False]

@@ -10,6 +10,7 @@ Update an install with `./install.sh --update`.
 - Each user has their own notifications read marker. A viewer marking notes read no longer marks them read for everyone.
 - Server alerts and BTCGate signals follow the Server and BTCGate page access. They used to be checked against the viewer's bot list instead.
 - BTC pulse and slot price lines are right for bots on timeframes other than 5m. A 1h bot's "15m" change used to cover 3 hours.
+- Sign-in and password changes no longer pause the server for the password check (about 50 ms each).
 
 ## 1.3.2 (2026-12-07)
 
