@@ -61,7 +61,22 @@ def config_view(config: dict[str, Any]) -> dict[str, Any]:
 
 
 REMOVED = re.compile(r"Removed (\S+) from whitelist, because (.*)")
-SECRET = re.compile(r"((?:token|access_token|refresh_token|password|secret|key)=)[^&\s\"']+", re.I)
+# secrets in bot log lines, masked before they reach the Logs page: name=value, "name": "value" (json / dict
+# reprs), Authorization: Bearer ..., and telegram bot urls (the token is in the path)
+_NAMES = r"(?:token|access_token|refresh_token|password|secret|key)"
+SECRETS = [
+  re.compile(rf"({_NAMES}=)[^&\s\"']+", re.I),
+  re.compile(rf"([\"']\w*{_NAMES}[\"']\s*:\s*[\"'])[^\"']+", re.I),
+  re.compile(r"(Bearer\s+)[\w.~+/=-]+", re.I),
+  re.compile(r"(api\.telegram\.org/(?:file/)?bot)[^/\s]+", re.I),
+]
+
+
+def mask_secrets(text: str) -> str:
+  for pattern in SECRETS:
+    text = pattern.sub(r"\1•••", text)
+  return text
+
 
 API = "/api/v1"
 WS_EVENTS = [
@@ -475,7 +490,7 @@ class BotConnector:
           response = await self.client.get("/logs", limit=1000)
           raw = response.get("logs") or []
         rows = [
-          [date, _log_ts(timestamp), logger, level, SECRET.sub(r"\1•••", message)]
+          [date, _log_ts(timestamp), logger, level, mask_secrets(message)]
           for date, timestamp, logger, level, message in raw
         ]
         if rows and last_ts and rows[0][1] > last_ts:
