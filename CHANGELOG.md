@@ -10,6 +10,7 @@ Update an install with `./install.sh --update`.
 - Bots added on the Manage Bots page keep their container link after a save.
 - Chart time axes and crosshair labels follow the "Times shown in" setting instead of always showing UTC.
 - The Today panel starts its day from the "Trading day starts at" setting (00:00 UTC, which is freqtrade's day, or local midnight). The setting was saved but never used.
+- While a bot's API is unreachable, its other alerts (liquidation distance, drawdown, stuck) stay open instead of being marked resolved.
 
 ## 1.3.0 (2026-12-06)
 

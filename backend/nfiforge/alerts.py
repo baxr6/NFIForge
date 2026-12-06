@@ -214,7 +214,11 @@ class Notifier:
       if alert_key not in self.active and now - self.since[alert_key] >= hold_for(key, alert_settings):
         self.active[alert_key] = self.store.add_note(name, "alert", level, key, title, detail)
         self._emit(self.active[alert_key])
+    # an unreachable bot reports only "api": its other alerts are unknown, not cleared
+    unknown = {name for name, bot in bots.items() if not bot.state.get("connected")}
     for alert_key in [alert_key for alert_key in self.active if alert_key not in seen]:
+      if alert_key[0] in unknown and alert_key[1] != "api":
+        continue
       if now - self.gone.setdefault(alert_key, now) < clear_after(alert_key[1]):
         continue
       self.gone.pop(alert_key)
