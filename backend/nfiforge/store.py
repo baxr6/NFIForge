@@ -392,11 +392,18 @@ class Store:
     self._query("DELETE FROM sessions WHERE expires < ?", (now,), write=True)
 
   def session_user(self, sid_hash: str) -> dict | None:
+    now = time.time()
     rows = self._query(
-      "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires > ? AND u.disabled = 0",
-      (sid_hash, time.time()),
+      "SELECT u.*, s.last_seen FROM sessions s JOIN users u ON u.id = s.user_id"
+      " WHERE s.id = ? AND s.expires > ? AND u.disabled = 0",
+      (sid_hash, now),
     )
-    return self._user(rows)
+    if not rows:
+      return None
+    *user, last_seen = rows[0]
+    if now - (last_seen or 0) > 300:  # at most one write per session every 5 min, not one per request
+      self._query("UPDATE sessions SET last_seen = ? WHERE id = ?", (now, sid_hash), write=True)
+    return self._user([user])
 
   def end_session(self, sid_hash: str) -> None:
     self._query("DELETE FROM sessions WHERE id = ?", (sid_hash,), write=True)
