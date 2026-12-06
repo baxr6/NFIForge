@@ -8,6 +8,8 @@ import sqlite3
 import time
 from pathlib import Path
 
+from nfiforge.access import BTCGATE_NOTES, SERVER_NOTES
+
 
 class Store:
   def __init__(self, data_dir: str | Path, keep_days: int = 180) -> None:
@@ -166,13 +168,18 @@ class Store:
       connection.close()
 
   @staticmethod
-  def _seen(bots: list[str] | None, host: bool) -> tuple[str, list]:
-    # the notes a viewer sees: their bots' (None = every bot), and the server's own when host
-    if bots is None and host:
+  def _seen(bots: list[str] | None, host: bool, btcgate: bool = True) -> tuple[str, list]:
+    # the notes a viewer sees (same rule as Access.note): their bots' (None = every bot), the server's own when host,
+    # BTCGate signals when btcgate
+    if bots is None and host and btcgate:
       return "", []
     marks = ", ".join("?" * len(bots or []))
     mine = "1=1" if bots is None else f"bot IN ({marks})" if bots else "0=1"
-    sql = f" AND ((bot IS NOT NULL AND bot != '' AND {mine}) OR ((bot IS NULL OR bot = '') AND {int(host)}=1))"
+    sql = (
+      f" AND ((COALESCE(bot, '') NOT IN ('', '{SERVER_NOTES}', '{BTCGATE_NOTES}') AND {mine})"
+      f" OR (COALESCE(bot, '') IN ('', '{SERVER_NOTES}') AND {int(host)}=1)"
+      f" OR (bot = '{BTCGATE_NOTES}' AND {int(btcgate)}=1))"
+    )
     return sql, list(bots or [])
 
   def notes(
@@ -183,8 +190,9 @@ class Store:
     active: bool = False,
     bots: list[str] | None = None,
     host: bool = True,
+    btcgate: bool = True,
   ) -> list:
-    seen, args = self._seen(bots, host)
+    seen, args = self._seen(bots, host, btcgate)
     sql = "SELECT * FROM notes WHERE 1=1" + seen
     if before:
       sql, args = sql + " AND id < ?", [*args, before]
@@ -223,8 +231,10 @@ class Store:
     finally:
       connection.close()
 
-  def unread(self, bots: list[str] | None = None, host: bool = True, user_id: int | None = None) -> int:
-    seen, args = self._seen(bots, host)
+  def unread(
+    self, bots: list[str] | None = None, host: bool = True, user_id: int | None = None, btcgate: bool = True
+  ) -> int:
+    seen, args = self._seen(bots, host, btcgate)
     connection = self._connect()
     try:
       return connection.execute(

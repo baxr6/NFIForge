@@ -10,6 +10,7 @@ from typing import Any
 # pages whose data no other page needs; the rest (trading, positions, chart, history, analytics, pairs, bot health)
 # read the same bot data, so they come with access to a bot
 SECTIONS = ("radar", "orderflow", "btcgate", "logs", "server", "notifications")
+SERVER_NOTES, BTCGATE_NOTES = "Server", "BTCGate"  # the bot name of the server's alerts and of BTCGate signals
 FULL = {"bots": None, "pages": None, "percent": False}
 
 # what a percent-only viewer may call: signing in and out, and the percent view of their bots
@@ -65,8 +66,16 @@ class Access:
     return not self.percent and (self.pages is None or section in self.pages)
 
   def note(self, note: dict) -> bool:
-    # a bot's notes go with the bot; the server's own (disk, ram, containers) with the Server page
-    return self.page("notifications") and (self.bot(note["bot"]) if note.get("bot") else self.page("server"))
+    # a bot's notes go with the bot; the server's own (disk, ram, containers) with the Server page, BTCGate signals
+    # with the BTCGate page. both are stored under a bot name ("Server", "BTCGate"), so they need naming here
+    bot = note.get("bot")
+    if not self.page("notifications"):
+      return False
+    if bot == BTCGATE_NOTES:
+      return self.page("btcgate")
+    if not bot or bot == SERVER_NOTES:
+      return self.page("server")
+    return self.bot(bot)
 
   def refuse(self, path: str, query: dict) -> str | None:
     # why this api path is closed to the user, or None

@@ -1100,7 +1100,7 @@ def create_app(config: AppConfig) -> FastAPI:
     }
 
   def _notes_seen(access: Access) -> dict:
-    return {"bots": access.bots, "host": access.page("server")}
+    return {"bots": access.bots, "host": access.page("server"), "btcgate": access.page("btcgate")}
 
   @app.post("/api/notifications/read")
   async def notifications_read(body: dict, request: Request):
