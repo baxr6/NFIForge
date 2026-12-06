@@ -6,6 +6,7 @@ Update an install with `./install.sh --update`.
 ## Unreleased
 
 - Container memory leaves out page cache the kernel can drop, matching `docker stats`. Memory gauges and alerts no longer count cache as used.
+- Docker `./install.sh --update` keeps only the newest update backup and removes older ones. Each holds the whole data folder, so they used to pile up by gigabytes.
 
 ## 1.3.1 (2026-12-07)
 
