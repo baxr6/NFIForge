@@ -13,6 +13,7 @@ Update an install with `./install.sh --update`.
 - Sign-in and password changes no longer pause the server for the password check (about 50 ms each).
 - Sessions record when they were last used (at most one write every 5 minutes). The time stayed at sign-in before.
 - Bots named like built-in object properties (for example "constructor" or "toString") work in the live view. Their state was written to the wrong place.
+- The Logs page also masks JSON-style secrets, Bearer tokens and telegram bot tokens in URLs. Only name=value secrets were masked before.
 
 ## 1.3.2 (2026-12-07)
 

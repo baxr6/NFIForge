@@ -333,3 +333,21 @@ def test_session_last_seen_moves(tmp_path, monkeypatch):
   monkeypatch.setattr(time_module, "time", lambda: later + 60)  # within 5 min: no write
   db.session_user("h")
   assert seen() == later
+
+
+@pytest.mark.parametrize(
+  ("line", "masked"),
+  [
+    ("url?token=abc&x=1", "url?token=•••&x=1"),
+    ('{"password": "hunter2", "user": "bob"}', '{"password": "•••", "user": "bob"}'),
+    ("{'api_key': 'k1'}", "{'api_key': '•••'}"),
+    ("Authorization: Bearer eyJabc.def", "Authorization: Bearer •••"),
+    ("https://api.telegram.org/bot123:AAH/sendMessage", "https://api.telegram.org/bot•••/sendMessage"),
+    ("Bought 0.5 BTC/USDT at 42000, key metrics fine", "Bought 0.5 BTC/USDT at 42000, key metrics fine"),
+  ],
+)
+def test_log_mask(line, masked):
+  # only name=value secrets were hidden; json, bearer and telegram-url ones reached the Logs page
+  from nfiforge.connectors.freqtrade import mask_secrets
+
+  assert mask_secrets(line) == masked
