@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.3.0 (2026-12-06)
 
 - Settings offers ISO 4217 display currencies. Trading equity shows the converted amount with its currency symbol and code, plus the reference date when using an estimated rate.
 
