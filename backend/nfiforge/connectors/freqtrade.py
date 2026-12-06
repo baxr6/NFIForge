@@ -596,8 +596,9 @@ class BotConnector:
     return next((pair for pair in whitelist if pair.startswith("BTC/")), None)
 
   async def _btc_rows(self) -> tuple[str, list[list[Any]]] | None:
-    # the bot's own 5m candles when btc is in its whitelist, else the exchange's public ones
-    pair = self._btc_pair()
+    # the bot's own candles when btc is in its whitelist and it runs on 5m (the pulse counts 5m bars), else the
+    # exchange's public 5m ones
+    pair = self._btc_pair() if self.timeframe() == "5m" else None
     if pair:
       return pair, await self._candles(pair, 1000, ["__date_ts", "open", "high", "low", "close", "volume"])
     config = self.state["config"] or {}
@@ -645,11 +646,12 @@ class BotConnector:
         continue
       pairs = sorted({trade["pair"] for trade in self.state["status"] or []})
       prices: dict[str, list[list[float]]] = {}
+      bars_24h = 86400 // tf_seconds(self.timeframe())  # the bot's own timeframe
       for pair in pairs:
         try:
           prices[pair] = [
             [row[0] / 1000, row[1]]
-            for row in await self._candles(pair, 288, ["__date_ts", "close"])
+            for row in await self._candles(pair, bars_24h, ["__date_ts", "close"])
             if row[1] is not None
           ]
         except Exception as e:

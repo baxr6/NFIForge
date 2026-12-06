@@ -269,3 +269,25 @@ def test_server_and_btcgate_notes_follow_their_pages(tmp_path):
     assert {note["bot"] for note in db.notes(**seen)} == expected
     assert {note["bot"] for note in db.notes() if access.note(note)} == expected
     assert db.unread(**seen) == len(expected)
+
+
+async def test_pulse_uses_5m_candles_for_other_timeframes(fake):
+  # the pulse counts 5m bars: a 1h bot's own frame made its "15m" change cover 3 h
+  _, url, _ = fake
+  connector = _connector(url)
+  asked: list[str] = []
+
+  class Market:
+    async def latest(self, exchange, futures, pair, timeframe, limit):
+      asked.append(timeframe)
+      return {"candles": []}
+
+  connector.market = Market()
+  connector.state["whitelist"] = {"whitelist": ["BTC/USDT:USDT"]}
+  connector.state["config"] = {
+    "exchange": "bybit",
+    "trading_mode": "futures",
+    "stake_currency": "USDT",
+    "timeframe": "1h",
+  }
+  assert await connector._btc_rows() == ("BTC/USDT:USDT", []) and asked == ["5m"]
