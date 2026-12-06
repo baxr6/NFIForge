@@ -310,7 +310,7 @@ def create_app(config: AppConfig) -> FastAPI:
       raise HTTPException(429, f"too many failed sign-ins, try again in {wait / 60:.0f} min")
     user = db.user_by_name(str(body.get("username") or ""))
     request.state.audit_user = str(body.get("username") or "")[:40]
-    if not check_login(user, str(body.get("password") or "")):
+    if not await asyncio.to_thread(check_login, user, str(body.get("password") or "")):
       limiter.fail(who)
       raise HTTPException(401, "wrong username or password")
     limiter.clear(who)
@@ -365,12 +365,12 @@ def create_app(config: AppConfig) -> FastAPI:
   @app.post("/api/auth/password")
   async def auth_password(body: dict, request: Request, response: Response):
     user = request.state.user
-    if not check_login(user, str(body.get("current") or "")):
+    if not await asyncio.to_thread(check_login, user, str(body.get("current") or "")):
       raise HTTPException(403, "current password is wrong")
     new = str(body.get("new") or "")
     if problem := password_problem(new):
       raise HTTPException(422, problem)
-    db.update_user(user["id"], pw=hash_password(new))
+    db.update_user(user["id"], pw=await asyncio.to_thread(hash_password, new))
     db.end_sessions(user["id"])  # other devices sign in again
     _start_session(request, response, user)
     return {"ok": True}
@@ -410,7 +410,7 @@ def create_app(config: AppConfig) -> FastAPI:
       raise HTTPException(422, problem)
     if db.user_by_name(name):
       raise HTTPException(409, f"{name} already exists")
-    return _public_user(db.user_by_id(db.add_user(name, hash_password(password), role)))
+    return _public_user(db.user_by_id(db.add_user(name, await asyncio.to_thread(hash_password, password), role)))
 
   def _other_user(user_id: int, request: Request) -> dict:
     user = db.user_by_id(user_id)
@@ -442,7 +442,7 @@ def create_app(config: AppConfig) -> FastAPI:
     if body.get("password"):
       if problem := password_problem(str(body["password"])):
         raise HTTPException(422, problem)
-      fields["pw"] = hash_password(str(body["password"]))
+      fields["pw"] = await asyncio.to_thread(hash_password, str(body["password"]))
     if "access" in body:  # viewers only; kept for an admin, used if they become a viewer
       try:
         fields["access"] = clean_access(body["access"])
