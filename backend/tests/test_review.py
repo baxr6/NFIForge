@@ -315,3 +315,21 @@ async def test_password_checks_run_off_the_event_loop(fake, tmp_path, monkeypatc
   async with app.router.lifespan_context(app), httpx.AsyncClient(transport=transport, base_url="http://t") as client:
     await _signin(app, client)
   assert where == [False]
+
+
+def test_session_last_seen_moves(tmp_path, monkeypatch):
+  # last_seen was written at sign-in only, so it couldn't show a stale session
+  import time as time_module
+
+  db = Store(tmp_path)
+  user_id = db.add_user("u", "x", "admin")
+  db.add_session("h", user_id, 30)
+  seen = lambda: db._query("SELECT last_seen FROM sessions WHERE id = 'h'")[0][0]  # noqa: E731
+  first = seen()
+  later = time_module.time() + 3600
+  monkeypatch.setattr(time_module, "time", lambda: later)
+  assert db.session_user("h")["id"] == user_id
+  assert seen() == later > first
+  monkeypatch.setattr(time_module, "time", lambda: later + 60)  # within 5 min: no write
+  db.session_user("h")
+  assert seen() == later
