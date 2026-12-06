@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.3.3 (2026-12-07)
 
 - The Server page monitor keeps running after a failed sample (for example a disk path that went away) and logs the error. It used to stop for good, freezing server gauges and alerts until a restart.
 - A bot removed or renamed for 30 days has its kept data (equity, MFE / MAE, radar, loop history) dropped at startup. It used to stay in the database for good.
