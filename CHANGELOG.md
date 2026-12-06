@@ -9,6 +9,7 @@ Update an install with `./install.sh --update`.
 - A bot reporting "stopped" alerts only after 3 minutes. Restarts (nfi-updater restarts on every NFI commit) no longer raise and resolve "bot is stopped".
 - Bots added on the Manage Bots page keep their container link after a save.
 - Chart time axes and crosshair labels follow the "Times shown in" setting instead of always showing UTC.
+- The Today panel starts its day from the "Trading day starts at" setting (00:00 UTC, which is freqtrade's day, or local midnight). The setting was saved but never used.
 
 ## 1.3.0 (2026-12-06)
 

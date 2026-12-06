@@ -6,7 +6,7 @@ export type GaugeSetting = { enabled: boolean; warn: number | null; danger: numb
 export type PageLayout = { cols?: number; items: { i: string; x: number; y: number; w: number; h: number }[]; hidden: string[] }
 export type AlertSettings = { api_down_s: number; stuck_min: number; liq_pct: number; drawdown_pct: number; disk_pct: number; ram_pct: number; container_mem_pct: number; trade_events: boolean; browser: boolean }
 export type Settings = {
-  timezone: "utc" | "local"; day_boundary: "utc" | "freqtrade"; fiat?: string | null; gauges: Record<string, GaugeSetting>; alerts: AlertSettings
+  timezone: "utc" | "local"; day_boundary: "utc" | "local"; fiat?: string | null; gauges: Record<string, GaugeSetting>; alerts: AlertSettings
   layouts?: Record<string, PageLayout>
   colorblind?: boolean  // up / down in blue / orange
   orderflow?: Record<string, number | boolean>  // order flow worker options changed here, over config.yaml's

@@ -52,7 +52,7 @@ class AlertSettings(BaseModel):
 
 class Settings(BaseModel):
   timezone: str = "utc"  # "utc" or "local"
-  day_boundary: str = "utc"  # "utc" or "freqtrade"
+  day_boundary: str = "utc"  # Today panel starts at "utc" (freqtrade's day) or "local" midnight
   fiat: str | None = "AUD"  # also show USDT money in this currency; None = off
   gauges: dict[str, GaugeSetting] = Field(
     default_factory=lambda: {key: gauge.model_copy() for key, gauge in GAUGE_DEFAULTS.items()}
@@ -63,6 +63,16 @@ class Settings(BaseModel):
   orderflow: dict[str, Any] = Field(default_factory=dict)
   # per page panel layout from the ui: {"items": [{"i", "x", "y", "w", "h"}], "hidden": [ids]}; empty = ui default
   layouts: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+  @field_validator("day_boundary")
+  @classmethod
+  def _day_boundary(cls, value: str) -> str:
+    # older settings saved "freqtrade": freqtrade's day is utc midnight
+    if value == "freqtrade":
+      return "utc"
+    if value not in ("utc", "local"):
+      raise ValueError('expected "utc" or "local"')
+    return value
 
   @field_validator("fiat")
   @classmethod
