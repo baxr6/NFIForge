@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- The Server page monitor keeps running after a failed sample (for example a disk path that went away) and logs the error. It used to stop for good, freezing server gauges and alerts until a restart.
+
 ## 1.3.2 (2026-12-07)
 
 - Container memory leaves out page cache the kernel can drop, matching `docker stats`. Memory gauges and alerts no longer count cache as used.

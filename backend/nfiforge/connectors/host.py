@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import Callable
 from typing import Any
@@ -10,6 +11,8 @@ from typing import Any
 import psutil
 
 from nfiforge.connectors.containers import ContainerMonitor
+
+log = logging.getLogger(__name__)
 
 # sensor names that usually mean "the cpu" (amd, intel, generic)
 CPU_SENSORS = ("k10temp", "coretemp", "zenpower", "cpu_thermal", "acpitz")
@@ -83,7 +86,17 @@ class HostMonitor:
     return sample
 
   async def _loop(self) -> None:
+    failing = False
     while True:
-      self.state = await asyncio.to_thread(self.sample)
-      self.publish({"type": "host", "data": self.state})
+      # one failed sample (a disk probe gone, a psutil error) skips a beat; it used to end the task for good
+      try:
+        self.state = await asyncio.to_thread(self.sample)
+        self.publish({"type": "host", "data": self.state})
+        if failing:
+          log.info("host sample works again")
+        failing = False
+      except Exception:
+        if not failing:  # once per run of failures, not every 5 s
+          log.exception("host sample failed")
+        failing = True
       await asyncio.sleep(self.every)
