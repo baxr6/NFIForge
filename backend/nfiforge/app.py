@@ -41,7 +41,7 @@ from nfiforge.connectors.freqtrade import AuthError, BotConnector, FreqtradeClie
 from nfiforge.connectors.host import HostMonitor
 from nfiforge.connectors.market import TF_SEC, CandleSource
 from nfiforge.excursions import Excursions
-from nfiforge.fx import Fx
+from nfiforge.fx import CURRENCIES, Fx
 from nfiforge.health import checks
 from nfiforge.hub import Hub
 from nfiforge.push import Push, allowed
@@ -1027,7 +1027,11 @@ def create_app(config: AppConfig) -> FastAPI:
     except Exception as e:
       raise HTTPException(502, f"exchange price failed: {type(e).__name__}: {e}") from e
 
-  # usdt in a real currency, for showing equity and p&l in it; rate is None when no fresh one
+  @app.get("/api/fx/currencies")
+  async def fx_currencies():
+    return {"currencies": sorted(CURRENCIES)}
+
+  # USDT display conversion for equity and P&L. No fresh rate returns None.
   @app.get("/api/fx/{currency}")
   async def fx_rate(currency: str):
     try:

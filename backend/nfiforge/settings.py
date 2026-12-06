@@ -8,7 +8,9 @@ import tempfile
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from nfiforge.fx import CURRENCIES
 
 
 class GaugeSetting(BaseModel):
@@ -51,8 +53,7 @@ class AlertSettings(BaseModel):
 class Settings(BaseModel):
   timezone: str = "utc"  # "utc" or "local"
   day_boundary: str = "utc"  # "utc" or "freqtrade"
-  # also show usdt money in this currency (a direct usdt market on kraken); None = off
-  fiat: Literal["AUD", "USD", "EUR", "GBP", "CAD", "CHF", "JPY"] | None = "AUD"
+  fiat: str | None = "AUD"  # also show USDT money in this currency; None = off
   gauges: dict[str, GaugeSetting] = Field(
     default_factory=lambda: {key: gauge.model_copy() for key, gauge in GAUGE_DEFAULTS.items()}
   )
@@ -62,6 +63,16 @@ class Settings(BaseModel):
   orderflow: dict[str, Any] = Field(default_factory=dict)
   # per page panel layout from the ui: {"items": [{"i", "x", "y", "w", "h"}], "hidden": [ids]}; empty = ui default
   layouts: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+  @field_validator("fiat")
+  @classmethod
+  def _display_currency(cls, value: str | None) -> str | None:
+    if value is None:
+      return None
+    code = value.upper()
+    if code not in CURRENCIES:
+      raise ValueError("expected an ISO 4217 display currency")
+    return code
 
 
 class SettingsStore:

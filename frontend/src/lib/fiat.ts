@@ -1,20 +1,35 @@
 import { computed, effectScope, ref, watch } from "vue"
-import { money, signed } from "@/lib/format"
 import { useSettings } from "@/stores/settings"
 
-// usdt money also in the currency picked in settings, at a real usdt market rate fetched by the server every
-// minute. no fresh rate (sources down 5 minutes) -> nothing shown rather than an old number
-export const FIATS = ["AUD", "USD", "EUR", "GBP", "CAD", "CHF", "JPY"] as const
-type Rate = { currency: string; rate: number; ts: number; source: string }
+type Rate = { currency: string; rate: number; ts: number; source: string; reference_date?: string }
+const names = new Intl.DisplayNames("en-US", { type: "currency", fallback: "none" })
+
+function formatter(currency: string, signDisplay: "auto" | "always" = "auto") {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, signDisplay })
+}
+
+export function currencyLabel(code: string) {
+  const name = names.of(code)
+  const symbol = formatter(code).formatToParts(0).find((part) => part.type === "currency")?.value
+  return `${code}${name && name !== code ? ` - ${name}` : ""}${symbol && symbol !== code ? ` (${symbol})` : ""}`
+}
 
 const rate = ref<Rate | null>(null)
 const now = ref(Date.now())
+const loading = ref(false)
 let started = false
+let requestId = 0
 
 async function load(cur: string | null | undefined) {
-  if (!cur) { rate.value = null; return }
+  const id = ++requestId
+  if (rate.value?.currency !== cur) rate.value = null
+  loading.value = !!cur
+  if (!cur) return
   const data = await fetch(`/api/fx/${cur}`).then((response) => (response.ok ? response.json() : null)).catch(() => null)
+  if (id !== requestId) return
   rate.value = data?.rate ?? null
+  now.value = Date.now()
+  loading.value = false
 }
 
 export function useFiat(quote: () => string) {
@@ -24,21 +39,31 @@ export function useFiat(quote: () => string) {
     started = true
     // detached so the watch outlives the card that first asked
     effectScope(true).run(() => watch(cur, load, { immediate: true }))
-    setInterval(() => { now.value = Date.now(); load(cur()) }, 60000)
+    setInterval(() => load(cur()), 60000)
   }
-  const active = computed(() => (quote() === "USDT" && rate.value?.currency === cur() ? rate.value : null))
-  const digits = () => (active.value?.currency === "JPY" ? 0 : 2)
+  const enabled = computed(() => quote() === "USDT" && !!cur())
+  const active = computed(() => (enabled.value && rate.value?.currency === cur() ? rate.value : null))
+
+  function convert(value: number | null | undefined, signed = false) {
+    if (!active.value || value == null || !Number.isFinite(value)) return ""
+    const { currency, rate } = active.value
+    const parts = formatter(currency, signed ? "always" : "auto").formatToParts(value * rate)
+    const text = parts.map((part) => part.value).join("")
+    return parts.some((part) => part.type === "currency" && part.value === currency) ? text : `${text} ${currency}`
+  }
+
   return {
     on: computed(() => !!active.value),
+    unavailable: computed(() => enabled.value && !active.value && !loading.value),
     rate: computed(() => active.value),  // for files: the number, not the text
-    // "1,013.42 AUD" / "+385.60 AUD"
-    amount: (value: number | null | undefined) => (active.value && value != null ? `${money(value * active.value.rate, digits())} ${active.value.currency}` : ""),
-    change: (value: number | null | undefined) => (active.value && value != null ? `${signed(value * active.value.rate, digits())} ${active.value.currency}` : ""),
-    // "1 USDT = 1.4317 AUD · kraken · 20s ago"
+    amount: (value: number | null | undefined) => convert(value),
+    change: (value: number | null | undefined) => convert(value, true),
     note: computed(() => {
       if (!active.value) return ""
-      const ago = Math.max(0, Math.round((now.value - active.value.ts * 1000) / 1000))
-      return `1 USDT = ${active.value.rate.toFixed(active.value.currency === "JPY" ? 2 : 4)} ${active.value.currency} · ${active.value.source} · ${ago < 90 ? `${ago}s` : `${Math.round(ago / 60)}m`} ago`
+      const { currency, rate, source, ts, reference_date } = active.value
+      const ago = Math.max(0, Math.round((now.value - ts * 1000) / 1000))
+      const shownRate = rate.toFixed(currency === "JPY" ? 2 : 4)
+      return `1 USDT ${reference_date ? "≈" : "="} ${shownRate} ${currency} · ${source} · ${ago < 90 ? `${ago}s` : `${Math.round(ago / 60)}m`} ago`
     }),
   }
 }
