@@ -46,7 +46,8 @@ export function createTradingData(picked: Ref<string | null>) {
   // ===========================================================================
   const dayStart = computed(() => {
     const date = new Date(now.value * 1000)
-    const startMs = utc.value ? Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) : new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+    // the trading day setting, not the display timezone; freqtrade's own day starts at utc midnight
+    const startMs = settings.s?.day_boundary === "local" ? new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
     return startMs / 1000
   })
   const todayCloses = computed(() =>

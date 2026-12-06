@@ -1010,3 +1010,12 @@ def test_restart_blip_is_not_a_stopped_bot(tmp_path):
   for second in range(0, 195, 15):
     notifier.check({"B": bot}, now=2000 + second)
   assert [note["title"] for note in sent] == ["B: bot is stopped"]
+
+
+def test_day_boundary_values():
+  from nfiforge.settings import Settings
+
+  assert Settings(day_boundary="freqtrade").day_boundary == "utc"
+  assert Settings(day_boundary="local").day_boundary == "local"
+  with pytest.raises(ValueError):
+    Settings(day_boundary="noon")

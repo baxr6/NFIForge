@@ -71,7 +71,7 @@ function num(value: string) {
           </label>
           <label class="text-sm text-dim">Trading day starts at
             <select v-model="settings.s.day_boundary" class="mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 text-ink">
-              <option value="utc">00:00 UTC</option><option value="freqtrade">freqtrade's day</option>
+              <option value="utc">00:00 UTC (freqtrade's day)</option><option value="local">local midnight</option>
             </select>
           </label>
           <label class="min-w-0 text-sm text-dim">Also show USDT money in
