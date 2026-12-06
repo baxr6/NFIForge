@@ -8,6 +8,12 @@ export type LiveEvent = { ts: number; type: string; data: any }
 export type Note = { id: number; ts: number; bot: string; kind: "alert" | "trade" | "action" | "signal"; level: "bad" | "warn" | "info" | "ok"; key: string; title: string; detail: string; cleared: number | null }
 
 // one websocket to the backend: snapshot on connect, then state diffs and events
+// the entry for a bot name, made when missing. `??=` read inherited names ("constructor", "toString") as already there
+function entry<T>(record: Record<string, T>, name: string, make: () => T): T {
+  if (!Object.hasOwn(record, name)) record[name] = make()
+  return record[name]
+}
+
 export const useLive = defineStore("live", () => {
   const bots = ref<Record<string, BotState>>({})
   const events = ref<Record<string, LiveEvent[]>>({})
@@ -54,12 +60,13 @@ export const useLive = defineStore("live", () => {
       if (msg.type === "snapshot") { bots.value = msg.data; events.value = msg.events ?? {} }
       else if (msg.type === "settings") useSettings().adopt(msg.data)
       else if (msg.type === "host") host.value = msg.data
-      else if (msg.type === "state_diff" && msg.bot !== "__proto__") Object.assign(bots.value[msg.bot] ??= { name: msg.bot, connected: false }, msg.data)
+      else if (msg.type === "state_diff" && msg.bot !== "__proto__") Object.assign(entry(bots.value, msg.bot, () => ({ name: msg.bot, connected: false }) as BotState), msg.data)
       else if (msg.type === "bot_removed") { delete bots.value[msg.bot]; delete events.value[msg.bot] }
       else if (msg.type === "notification") onNote(msg.data)
       else if (msg.type === "notifications_read") unread.value = msg.data.unread
       else if (msg.type === "event") {
-        const list = (events.value[msg.bot] ??= [])
+        if (msg.bot === "__proto__") return
+        const list = entry(events.value, msg.bot, () => [])
         list.push(msg.data)
         if (list.length > 500) list.splice(0, list.length - 500)
       }
