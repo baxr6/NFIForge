@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.3.1 (2026-12-07)
 
 - Liquidation-distance and container-memory alerts resolve only after staying clear for 5 minutes. A price wobbling around the line no longer raises and resolves the alert every check.
 - A bot reporting "stopped" alerts only after 3 minutes. Restarts (nfi-updater restarts on every NFI commit) no longer raise and resolve "bot is stopped".
