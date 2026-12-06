@@ -8,6 +8,7 @@ Update an install with `./install.sh --update`.
 - Liquidation-distance and container-memory alerts resolve only after staying clear for 5 minutes. A price wobbling around the line no longer raises and resolves the alert every check.
 - A bot reporting "stopped" alerts only after 3 minutes. Restarts (nfi-updater restarts on every NFI commit) no longer raise and resolve "bot is stopped".
 - Bots added on the Manage Bots page keep their container link after a save.
+- Chart time axes and crosshair labels follow the "Times shown in" setting instead of always showing UTC.
 
 ## 1.3.0 (2026-12-06)
 
