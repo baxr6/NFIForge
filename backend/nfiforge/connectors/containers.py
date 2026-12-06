@@ -105,6 +105,8 @@ class ContainerMonitor:
     for container_id, path in scopes.items():
       short = container_id[:12]
       mem = _read(path / "memory.current")
+      # minus inactive file cache, which the kernel drops before any oom (what docker stats shows)
+      inactive = re.search(r"^inactive_file (\d+)", _read(path / "memory.stat") or "", re.M)
       mem_max = (_read(path / "memory.max") or "max").strip()
       events = dict(line.split() for line in (_read(path / "memory.events") or "").splitlines() if " " in line)
       usage = re.search(r"usage_usec (\d+)", _read(path / "cpu.stat") or "")
@@ -123,7 +125,7 @@ class ContainerMonitor:
       out[short] = {
         "id": short,
         "label": name,
-        "mem": int(mem) if mem and mem.strip().isdigit() else None,
+        "mem": max(0, int(mem) - (int(inactive[1]) if inactive else 0)) if mem and mem.strip().isdigit() else None,
         "mem_max": int(mem_max) if mem_max.isdigit() else None,
         "cpu": cpu,
         "oom_kills": int(events.get("oom_kill", 0)),
