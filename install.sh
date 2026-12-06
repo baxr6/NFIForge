@@ -271,6 +271,7 @@ elif [[ -n $UPDATE ]]; then
   [[ -f $DIR/config.yaml && -f $DIR/docker-compose.yml ]] || die "no install found in $DIR (use --dir, or run ./install.sh first)"
   KEEP=1
   CONTAINER=$(awk '/container_name:/ {print $2; exit}' "$DIR/docker-compose.yml")
+  OLD_IMAGE_ID=$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null || true)
   # running container first, else the image the stopped container was made from
   OLD=$(docker exec "$CONTAINER" python -c "import nfiforge; print(nfiforge.__version__)" 2>/dev/null \
     || docker run --rm --entrypoint python "$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null)" -c "import nfiforge; print(nfiforge.__version__)" 2>/dev/null \
@@ -461,6 +462,10 @@ docker exec "$CONTAINER" python -c "import urllib.request; urllib.request.urlope
 
 DONE=1
 ok "NFIForge v$VERSION is running"
+# the image the old container ran is untagged now; remove just that one (an image still in use or tagged elsewhere stays)
+if [[ -n ${OLD_IMAGE_ID-} && $OLD_IMAGE_ID != "$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null)" ]]; then
+  docker image rm "$OLD_IMAGE_ID" >/dev/null 2>&1 && ok "old image removed"
+fi
 # accounts replaced the access token (0.15): drop the old token line, and make the first admin if there is none
 if grep -qE '^access_token:' "$DIR/config.yaml"; then
   sed -i '/^access_token:/d' "$DIR/config.yaml" && ok "old access token removed from config.yaml (sign-in uses accounts now)"
