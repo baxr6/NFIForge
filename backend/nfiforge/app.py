@@ -8,6 +8,8 @@ import json
 import logging
 import math
 import os
+import socket
+import struct
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -53,6 +55,19 @@ from nfiforge.updates import check as check_update
 from nfiforge.updates import latest_release
 
 log = logging.getLogger(__name__)
+
+
+# the container's default gateway (docker's bridge address), None outside a container or without a default route
+def docker_gateway(route: Path = Path("/proc/net/route")) -> str | None:
+  try:
+    lines = route.read_text().splitlines()[1:]
+  except OSError:
+    return None
+  for line in lines:
+    fields = line.split()
+    if len(fields) > 2 and fields[1] == "00000000":
+      return socket.inet_ntoa(struct.pack("<L", int(fields[2], 16)))
+  return None
 
 
 def create_app(config: AppConfig) -> FastAPI:
@@ -459,12 +474,15 @@ def create_app(config: AppConfig) -> FastAPI:
   # ===========================================================================
   # MANAGE BOTS: add / edit / remove the ui's own bots (config.yaml ones are read only), live, no restart
   # ===========================================================================
+  gateway = docker_gateway() if config.local_via_docker else None
+  local_hosts = {"127.0.0.1", "::1", "localhost"} | ({gateway} if gateway else set())
+
   def _may_edit(request: Request) -> str | None:
     # none when allowed, else why not
     if config.bot_editing == "off":
       return "bot editing is off (bot_editing in config.yaml)"
     proxied = any(header in request.headers for header in ("x-forwarded-for", "forwarded", "tailscale-user-login"))
-    local = not proxied and request.client is not None and request.client.host in ("127.0.0.1", "::1", "localhost")
+    local = not proxied and request.client is not None and request.client.host in local_hosts
     if config.bot_editing == "local" and not local:
       return "bots can only be changed from this machine (bot_editing: network in config.yaml allows it from others)"
     return None

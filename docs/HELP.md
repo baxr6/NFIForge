@@ -317,6 +317,7 @@ Some settings live only in `config.yaml` and need a restart:
 | `host`, `port` | where the dashboard listens. `127.0.0.1` is this computer only; add a Tailscale address for phones |
 | `write_actions` | master switch for trade actions |
 | `bot_editing` | `local`, `network` or `off` |
+| `local_via_docker` | `true` in docker bridge mode with the port on `127.0.0.1` only: docker's gateway address counts as this machine for `bot_editing: local` (install.sh sets it) |
 | `update_check` | `false` hides the "new version" note |
 | `btcgate` | `enabled`, `memory_mb` |
 | `bots` | bots defined in the file |

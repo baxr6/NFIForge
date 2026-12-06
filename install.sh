@@ -309,6 +309,13 @@ elif [[ -n $UPDATE ]]; then
     ok "code updated to $(git -C "$SRC" describe --tags --always 2>/dev/null)"
   fi
   harden_compose "$DIR/docker-compose.yml"
+  # bridge mode published on 127.0.0.1 only: a browser on this machine arrives from docker's gateway
+  ports=$(awk '/^    ports:/ {p=1; next} p && /^      - / {print; next} {p=0}' "$DIR/docker-compose.yml")
+  if [[ -n $ports ]] && ! grep -vq '"127\.0\.0\.1:' <<<"$ports" && ! grep -q '^local_via_docker:' "$DIR/config.yaml"; then
+    [[ -z $(tail -c1 "$DIR/config.yaml") ]] || echo >> "$DIR/config.yaml"
+    echo "local_via_docker: true" >> "$DIR/config.yaml"
+    ok "bots can now be changed from this machine in docker bridge mode (local_via_docker)"
+  fi
 else
   DIR=$(ask "Install folder" "$DIR")
   if [[ -f $DIR/config.yaml ]] && ! yes_no "A config already exists in $DIR. Replace it" n; then
@@ -411,13 +418,17 @@ ${ENV_LINES}NFIFORGE_PORT=$PORT
 EOF
   chmod 600 "$DIR/.env"
   umask 022
+  # bridge mode published on 127.0.0.1 only: a browser on this machine arrives from docker's gateway
+  LOCAL_DOCKER=""
+  [[ $NET != host && $ACCESS != 2 && $ACCESS != 3 ]] && LOCAL_DOCKER="local_via_docker: true
+"
   cat > "$DIR/config.yaml" <<EOF
 # NFIForge config (written by install.sh). Passwords live in .env next to this file, encrypted with secret.key.
 host: $BIND
 port: $PORT
 data_dir: /data
 write_actions: false
-bots:
+${LOCAL_DOCKER}bots:
 $BOTS_YAML
 EOF
 
