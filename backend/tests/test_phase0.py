@@ -416,6 +416,11 @@ def test_containers_and_server_alerts(tmp_path):
   _fake_host(tmp_path, container_id, 950, 500, {1: ["sleep", "infinity"], 2: argv})  # main process started again
   monitor._procs_at = 0
   assert monitor.sample()["abababababab"]["restarts"] == 1
+  scope = tmp_path / "sys/fs/cgroup/system.slice" / f"docker-{container_id}.scope"
+  (scope / "memory.stat").write_text("anon 600\nfile 350\nactive_file 50\ninactive_file 300\n")
+  assert monitor.sample()["abababababab"]["mem"] == 650  # page cache the kernel can drop isn't counted
+  (scope / "memory.stat").unlink()
+  monitor.sample()
 
   db = Store(tmp_path / "data")
   sent: list[dict] = []
