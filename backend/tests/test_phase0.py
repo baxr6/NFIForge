@@ -961,3 +961,30 @@ async def test_trade_chart_bad_timeframe(fake, tmp_path):
       "/api/bots/Fake/candles", params={"pair": "BTC/USDT", "start": 1, "end": 2, "timeframe": "7m"}
     )
     assert response.status_code == 400
+
+
+def test_price_alert_waits_before_resolving(tmp_path):
+  # a liquidation distance wobbling around the line used to raise and resolve every check
+  from types import SimpleNamespace
+
+  from nfiforge.alerts import Notifier
+  from nfiforge.settings import AlertSettings
+  from nfiforge.store import Store
+
+  sent: list[dict] = []
+  notifier = Notifier(Store(tmp_path), lambda: AlertSettings(), lambda message: sent.append(message["data"]))
+  base = {"connected": True, "ws_connected": True, "config": {"state": "running"}}
+
+  def trade(distance: float) -> dict:
+    return {"trade_id": 1, "pair": "X/USDT:USDT", "current_rate": 100.0, "liquidation_price": 100 - distance}
+
+  bot = SimpleNamespace(state={**base, "status": [trade(14.9)]})
+  for second in range(0, 240, 15):  # 14.9 / 15.1 / 14.9 ... for 4 min
+    bot.state["status"] = [trade(14.9 if second % 30 == 0 else 15.1)]
+    notifier.check({"B": bot}, now=1000 + second)
+  assert [note["level"] for note in sent] == ["bad"]
+  bot.state["status"] = [trade(20.0)]  # clear since the last wobble at 1225
+  notifier.check({"B": bot}, now=1524)
+  assert [note["level"] for note in sent] == ["bad"]
+  notifier.check({"B": bot}, now=1525)  # clear for 5 min: resolved
+  assert [note["level"] for note in sent] == ["bad", "ok"]

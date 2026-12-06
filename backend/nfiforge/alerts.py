@@ -94,6 +94,12 @@ def hold_for(key: str, alert_settings: AlertSettings) -> float:
   return alert_settings.api_down_s if key == "api" else 120 if key == "stream" else 0
 
 
+# how long a price or memory alert must stay clear before it resolves: a value wobbling around the line raised and
+# resolved it every check (5 min held back 74 % of the liquidation re-raises seen)
+def clear_after(key: str) -> float:
+  return 300 if key.split(":")[0] in ("liq", "cmem") else 0
+
+
 # ===========================================================================
 # TRADE EVENTS from freqtrade's message websocket
 # ===========================================================================
@@ -153,6 +159,7 @@ class Notifier:
       (note["bot"], note["key"]): note for note in store.notes(1000, active=True)
     }
     self.since: dict[tuple[str, str], float] = {}
+    self.gone: dict[tuple[str, str], float] = {}  # active alert -> first check its condition was clear
     self._counts: dict[str, tuple[int, int]] = {}  # container id -> (oom kills, restarts) last seen
     self._recent: dict[str, tuple[str, float]] = {}  # key -> (title, when) for kills / restarts just seen
 
@@ -202,10 +209,14 @@ class Notifier:
       alert_key = (name, key)
       seen.add(alert_key)
       self.since.setdefault(alert_key, now)
+      self.gone.pop(alert_key, None)
       if alert_key not in self.active and now - self.since[alert_key] >= hold_for(key, alert_settings):
         self.active[alert_key] = self.store.add_note(name, "alert", level, key, title, detail)
         self._emit(self.active[alert_key])
     for alert_key in [alert_key for alert_key in self.active if alert_key not in seen]:
+      if now - self.gone.setdefault(alert_key, now) < clear_after(alert_key[1]):
+        continue
+      self.gone.pop(alert_key)
       note = self.active.pop(alert_key)
       self.store.clear_note(note["id"])
       self._emit(self.store.add_note(alert_key[0], "alert", "ok", alert_key[1], f"Resolved: {note['title']}", ""))
