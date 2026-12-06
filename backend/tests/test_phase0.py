@@ -1019,3 +1019,25 @@ def test_day_boundary_values():
   assert Settings(day_boundary="local").day_boundary == "local"
   with pytest.raises(ValueError):
     Settings(day_boundary="noon")
+
+
+def test_api_blip_keeps_other_alerts(tmp_path):
+  # while the bot API is down nothing is known about its trades: a liquidation alert must not resolve
+  from types import SimpleNamespace
+
+  from nfiforge.alerts import Notifier
+  from nfiforge.settings import AlertSettings
+  from nfiforge.store import Store
+
+  sent: list[dict] = []
+  notifier = Notifier(Store(tmp_path), lambda: AlertSettings(), lambda message: sent.append(message["data"]))
+  trade = {"trade_id": 1, "pair": "X/USDT:USDT", "current_rate": 100.0, "liquidation_price": 95.0}
+  up = {"connected": True, "ws_connected": True, "config": {"state": "running"}, "status": [trade]}
+  bot = SimpleNamespace(state=up)
+  notifier.check({"B": bot}, now=1000)
+  bot.state = {"connected": False, "error": "timeout"}
+  for second in range(15, 600, 15):
+    notifier.check({"B": bot}, now=1000 + second)
+  bot.state = up
+  notifier.check({"B": bot}, now=1600)
+  assert [(note["key"], note["level"]) for note in sent] == [("liq:1", "bad"), ("api", "bad"), ("api", "ok")]
