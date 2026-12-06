@@ -193,6 +193,23 @@ def test_metrics_and_host():
   assert 0 <= sample["cpu"] <= 100 and 0 <= sample["ram"] <= 100 and sample["load"] >= 0
 
 
+async def test_host_loop_survives_a_failed_sample(caplog):
+  # a disk probe that went away used to end the monitor task for good, silently
+  from nfiforge.connectors.host import HostMonitor
+
+  caplog.set_level("INFO", logger="nfiforge.connectors.host")
+  sent: list[dict] = []
+  monitor = HostMonitor(sent.append, every=0.05, disk_path="/no/such/mount")
+  await monitor.start()
+  await asyncio.sleep(0.3)
+  assert not monitor._task.done() and sent == []
+  assert [record.message for record in caplog.records].count("host sample failed") == 1
+  monitor.disk_path = "/"
+  await asyncio.sleep(0.3)
+  await monitor.stop()
+  assert sent and "host sample works again" in caplog.text
+
+
 async def test_serves_built_ui(fake, tmp_path, monkeypatch):
   _, url, _ = fake
   from nfiforge.app import create_app
