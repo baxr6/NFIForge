@@ -12,6 +12,7 @@ Update an install with `./install.sh --update`.
 - BTC pulse and slot price lines are right for bots on timeframes other than 5m. A 1h bot's "15m" change used to cover 3 hours.
 - Sign-in and password changes no longer pause the server for the password check (about 50 ms each).
 - Sessions record when they were last used (at most one write every 5 minutes). The time stayed at sign-in before.
+- Bots named like built-in object properties (for example "constructor" or "toString") work in the live view. Their state was written to the wrong place.
 
 ## 1.3.2 (2026-12-07)
 
