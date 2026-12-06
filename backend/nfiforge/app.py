@@ -1088,15 +1088,15 @@ def create_app(config: AppConfig) -> FastAPI:
   async def server_history(hours: float = 24):
     return await asyncio.to_thread(db.server_history, time.time() - min(hours, 24 * 30) * 3600)
 
-  # notifications, newest first; read marker shared by every browser
+  # notifications, newest first; each user has their own read marker
   @app.get("/api/notifications")
   async def notifications(request: Request, limit: int = 200, before: int | None = None, kind: str | None = None):
-    seen = _notes_seen(request.state.access)
+    seen, user_id = _notes_seen(request.state.access), request.state.user["id"]
     return {
       "items": db.notes(min(limit, 1000), before, kind, **seen),
       "active": db.notes(1000, active=True, **seen),
-      "unread": db.unread(**seen),
-      "read": db.read_marker(),
+      "unread": db.unread(**seen, user_id=user_id),
+      "read": db.read_marker(user_id),
     }
 
   def _notes_seen(access: Access) -> dict:
@@ -1108,9 +1108,10 @@ def create_app(config: AppConfig) -> FastAPI:
       note_id = int(body.get("id") or 0)
     except (TypeError, ValueError) as e:
       raise HTTPException(422, "id must be a number") from e
-    db.set_read(note_id)
-    hub.publish({"type": "notifications_read", "data": {"read": db.read_marker(), "unread": db.unread()}})
-    return {"unread": db.unread(**_notes_seen(request.state.access))}
+    user_id = request.state.user["id"]
+    db.set_read(note_id, user_id)
+    hub.publish({"type": "notifications_read", "data": {"user": user_id}})  # that user's other tabs
+    return {"unread": db.unread(**_notes_seen(request.state.access), user_id=user_id)}
 
   # pairlist view: whitelist, blacklist, locks, changes, filtered-out reasons
   @app.get("/api/bots/{name}/pairs")
@@ -1206,8 +1207,11 @@ def create_app(config: AppConfig) -> FastAPI:
           msg = await asyncio.wait_for(queue.get(), 30)
           if not access.message(msg):
             continue
-          if msg["type"] == "notifications_read" and not access.admin:  # the count of what this user sees
-            msg = {**msg, "data": {**msg["data"], "unread": db.unread(**_notes_seen(access))}}
+          if msg["type"] == "notifications_read":  # only to the user who read, with the count of what they see
+            if msg["data"]["user"] != user["id"]:
+              continue
+            unread = db.unread(**_notes_seen(access), user_id=user["id"])
+            msg = {**msg, "data": {"read": db.read_marker(user["id"]), "unread": unread}}
           await websocket.send_json(msg)
     except WebSocketDisconnect:
       pass

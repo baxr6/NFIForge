@@ -199,30 +199,36 @@ class Store:
       connection.close()
     return [dict(zip(self.NOTE_COLS, row, strict=True)) for row in rows]
 
-  def read_marker(self) -> int:
+  # one read marker per user (a viewer marking read used to move everyone's); a user without one yet starts from
+  # the old shared marker
+  def read_marker(self, user_id: int | None = None) -> int:
     connection = self._connect()
     try:
-      row = connection.execute("SELECT v FROM meta WHERE k = 'notes_read'").fetchone()
-      return int(row[0]) if row else 0
+      rows = connection.execute(
+        "SELECT k, v FROM meta WHERE k IN ('notes_read', ?)", (f"notes_read:{user_id}",)
+      ).fetchall()
+      marks = dict(rows)
+      return int(marks.get(f"notes_read:{user_id}", marks.get("notes_read", 0)))
     finally:
       connection.close()
 
-  def set_read(self, note_id: int) -> None:
+  def set_read(self, note_id: int, user_id: int | None = None) -> None:
     connection = self._connect()
     try:
       # never past the newest note: a bigger number would hide every note still to come
       newest = connection.execute("SELECT COALESCE(MAX(id), 0) FROM notes").fetchone()[0]
-      connection.execute("INSERT OR REPLACE INTO meta VALUES ('notes_read', ?)", (str(min(max(note_id, 0), newest)),))
+      key = "notes_read" if user_id is None else f"notes_read:{user_id}"
+      connection.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, str(min(max(note_id, 0), newest))))
       connection.commit()
     finally:
       connection.close()
 
-  def unread(self, bots: list[str] | None = None, host: bool = True) -> int:
+  def unread(self, bots: list[str] | None = None, host: bool = True, user_id: int | None = None) -> int:
     seen, args = self._seen(bots, host)
     connection = self._connect()
     try:
       return connection.execute(
-        "SELECT COUNT(*) FROM notes WHERE id > ?" + seen, (self.read_marker(), *args)
+        "SELECT COUNT(*) FROM notes WHERE id > ?" + seen, (self.read_marker(user_id), *args)
       ).fetchone()[0]
     finally:
       connection.close()
