@@ -30,7 +30,9 @@ class UiBots:
     self.path.parent.mkdir(parents=True, exist_ok=True)
     # temp file + rename: a crash mid-write never leaves a half file; 0600 from the start
     fd, tmp_path = tempfile.mkstemp(dir=self.path.parent, prefix=".bots.")
-    rows = [bot.model_dump(include={"name", "url", "username", "password", "trading", "radar"}) for bot in bots]
+    rows = [
+      bot.model_dump(include={"name", "url", "username", "password", "trading", "radar", "container"}) for bot in bots
+    ]
     if vault.can_encrypt():
       for row in rows:
         row["password"] = vault.encrypt(row["password"])
