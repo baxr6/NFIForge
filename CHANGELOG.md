@@ -11,6 +11,7 @@ Update an install with `./install.sh --update`.
 - Chart time axes and crosshair labels follow the "Times shown in" setting instead of always showing UTC.
 - The Today panel starts its day from the "Trading day starts at" setting (00:00 UTC, which is freqtrade's day, or local midnight). The setting was saved but never used.
 - While a bot's API is unreachable, its other alerts (liquidation distance, drawdown, stuck) stay open instead of being marked resolved.
+- A failed `./install.sh --update` puts the previous image, config and data back. It used to report the old version as running while the broken new one was.
 
 ## 1.3.0 (2026-12-06)
 

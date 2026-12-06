@@ -279,7 +279,22 @@ elif [[ -n $UPDATE ]]; then
   say "installed version: v$OLD"
   # stop first so the sqlite file is copied in a consistent state; any failure from here restarts the old version
   restart_old() {
-    if [[ -z ${DONE-} ]] && (cd "$DIR" && "${COMPOSE[@]}" start >/dev/null 2>&1); then warn "update stopped, the previous version (v$OLD) is running again"; fi
+    [[ -z ${DONE-} ]] || return 0
+    if [[ -z ${RECREATED-} ]]; then
+      (cd "$DIR" && "${COMPOSE[@]}" start >/dev/null 2>&1) && warn "update stopped, the previous version (v$OLD) is running again"
+      return 0
+    fi
+    # the container already runs the new image: put the old image, files and data back
+    if [[ -z $OLD_IMAGE_ID ]] || ! docker tag "$OLD_IMAGE_ID" "$(awk '/image:/ {print $2; exit}' "$BK/docker-compose.yml")" >/dev/null 2>&1; then
+      warn "update failed and the previous image is gone; the backup of v$OLD is in $BK"
+      return 0
+    fi
+    (cd "$DIR" && "${COMPOSE[@]}" stop >/dev/null 2>&1) || true
+    mv "$DIR/data" "$BK/data-failed-v$VERSION" && cp -a "$BK/data" "$DIR/data" \
+      && cp -a "$BK/config.yaml" "$BK/docker-compose.yml" "$DIR/" && { [[ ! -f $BK/.env ]] || cp -a "$BK/.env" "$DIR/.env"; } \
+      && (cd "$DIR" && "${COMPOSE[@]}" up -d --force-recreate >/dev/null 2>&1) \
+      && warn "update failed, the previous version (v$OLD) and its data are back (the new version's data: $BK/data-failed-v$VERSION)" \
+      || warn "update failed and the rollback did not finish; the backup of v$OLD is in $BK"
   }
   trap restart_old EXIT
   (cd "$DIR" && "${COMPOSE[@]}" stop >/dev/null 2>&1) || true
@@ -451,6 +466,7 @@ fi
 # START
 # =============================================================================
 say ""
+RECREATED=1  # from here a failed update has to swap the old image back, not just start the container
 if ! out=$(cd "$DIR" && "${COMPOSE[@]}" up -d --force-recreate 2>&1); then printf '%s\n' "$out" >&2; die "could not start the container"; fi
 PORT=$(grep -E '^port:' "$DIR/config.yaml" | awk '{print $2}')
 for _ in $(seq 1 40); do
