@@ -1041,3 +1041,32 @@ def test_api_blip_keeps_other_alerts(tmp_path):
   bot.state = up
   notifier.check({"B": bot}, now=1600)
   assert [(note["key"], note["level"]) for note in sent] == [("liq:1", "bad"), ("api", "bad"), ("api", "ok")]
+
+
+def test_docker_gateway(tmp_path):
+  from nfiforge.app import docker_gateway
+
+  route = tmp_path / "route"
+  route.write_text(
+    "Iface\tDestination\tGateway\tFlags\n eth0\t000012AC\t00000000\t0001\n eth0\t00000000\t010012AC\t0003\n"
+  )
+  assert docker_gateway(route) == "172.18.0.1"
+  assert docker_gateway(tmp_path / "missing") is None
+
+
+async def test_bridge_gateway_counts_as_local(fake, tmp_path, monkeypatch):
+  # docker bridge mode: a browser on this machine arrives from the bridge gateway, not 127.0.0.1
+  _, url, _ = fake
+  from nfiforge import app as app_module
+
+  monkeypatch.setattr(app_module, "docker_gateway", lambda: "172.18.0.1")
+  for local_via_docker, why_not in ((False, "this machine"), (True, None)):
+    config = _cfg(url)
+    config.data_dir = str(tmp_path / str(local_via_docker))
+    config.local_via_docker = local_via_docker
+    app = app_module.create_app(config)
+    transport = httpx.ASGITransport(app=app, client=("172.18.0.1", 5))
+    async with app.router.lifespan_context(app), httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+      await _signin(app, client)
+      found = (await client.get("/api/manage/bots")).json()["why_not"]
+      assert (why_not in found) if why_not else found is None
