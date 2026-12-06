@@ -1092,3 +1092,17 @@ async def test_bridge_gateway_counts_as_local(fake, tmp_path, monkeypatch):
       await _signin(app, client)
       found = (await client.get("/api/manage/bots")).json()["why_not"]
       assert (why_not in found) if why_not else found is None
+
+
+def test_removed_bots_data_goes(tmp_path):
+  # rows of a bot no longer configured were only pruned by its own loop, so they stayed for good
+  from nfiforge.store import Store
+
+  db = Store(tmp_path)
+  now = 2_000_000_000.0
+  for bot, days_ago in (("Live", 0), ("Old", 40), ("Typo", 5)):
+    db.add_equity(bot, 1000, 0, timestamp=now - days_ago * 86400)
+    db.add_note(bot, "alert", "bad", "api", f"{bot}: down")
+  assert db.forget_gone({"Live"}, now=now) == {"Old": {"equity": 1, "excursions": 0, "radar": 0, "loops": 0}}
+  assert [db.bot_data(bot)["equity"] for bot in ("Live", "Old", "Typo")] == [1, 0, 1]
+  assert db.bot_data("Old")["notes"] == 1  # notes age out on their own
