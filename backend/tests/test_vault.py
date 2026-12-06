@@ -79,3 +79,9 @@ def test_cli_decrypt_round_trip(monkeypatch, capsys):
   monkeypatch.setattr(sys, "stdin", io.StringIO(sealed + "\n"))
   main()
   assert capsys.readouterr().out.strip() == "pw two"
+
+
+def test_ui_bots_keep_container(tmp_path):
+  store = UiBots(tmp_path)
+  store.save([BotConfig(name="a", url="http://x", username="u", password="pw", container="freqtrade_x")])
+  assert [bot.container for bot in store.load()] == ["freqtrade_x"]
