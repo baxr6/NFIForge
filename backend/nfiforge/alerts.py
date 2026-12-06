@@ -89,9 +89,10 @@ def server_conditions(
   return out
 
 
-# how long a condition must hold before it alerts (a blip shouldn't wake anyone)
+# how long a condition must hold before it alerts (a blip shouldn't wake anyone). state: freqtrade reports "stopped"
+# for a poll or two while it restarts (nfi-updater restarts on every NFI commit)
 def hold_for(key: str, alert_settings: AlertSettings) -> float:
-  return alert_settings.api_down_s if key == "api" else 120 if key == "stream" else 0
+  return alert_settings.api_down_s if key == "api" else 120 if key == "stream" else 180 if key == "state" else 0
 
 
 # how long a price or memory alert must stay clear before it resolves: a value wobbling around the line raised and

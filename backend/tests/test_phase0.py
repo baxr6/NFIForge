@@ -988,3 +988,25 @@ def test_price_alert_waits_before_resolving(tmp_path):
   assert [note["level"] for note in sent] == ["bad"]
   notifier.check({"B": bot}, now=1525)  # clear for 5 min: resolved
   assert [note["level"] for note in sent] == ["bad", "ok"]
+
+
+def test_restart_blip_is_not_a_stopped_bot(tmp_path):
+  # freqtrade says "stopped" for a config poll or two while it restarts: that alone isn't worth an alert
+  from types import SimpleNamespace
+
+  from nfiforge.alerts import Notifier
+  from nfiforge.settings import AlertSettings
+  from nfiforge.store import Store
+
+  sent: list[dict] = []
+  notifier = Notifier(Store(tmp_path), lambda: AlertSettings(), lambda message: sent.append(message["data"]))
+  bot = SimpleNamespace(state={"connected": True, "ws_connected": True, "config": {"state": "stopped"}})
+  for second in range(0, 150, 15):  # two polls of "stopped", then running again
+    notifier.check({"B": bot}, now=1000 + second)
+  bot.state["config"] = {"state": "running"}
+  notifier.check({"B": bot}, now=1150)
+  assert not sent
+  bot.state["config"] = {"state": "stopped"}  # really stopped: alerts after 3 min
+  for second in range(0, 195, 15):
+    notifier.check({"B": bot}, now=2000 + second)
+  assert [note["title"] for note in sent] == ["B: bot is stopped"]
