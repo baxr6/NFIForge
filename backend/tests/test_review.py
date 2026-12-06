@@ -249,3 +249,23 @@ async def test_read_marker_is_per_user(fake, tmp_path):
     assert (await viewer.post("/api/notifications/read", json={"id": note["id"]})).json()["unread"] == 0
     listing = (await admin.get("/api/notifications")).json()
     assert listing["unread"] >= 1 and listing["read"] < note["id"]
+
+
+def test_server_and_btcgate_notes_follow_their_pages(tmp_path):
+  # both are stored under a bot name, so they used to be checked against the viewer's bot list
+  import json
+
+  from nfiforge.access import Access
+
+  db = Store(tmp_path)
+  for bot in ("Live", "Server", "BTCGate"):
+    db.add_note(bot, "alert", "bad", "k", f"{bot} note")
+  bots_only = Access({"role": "viewer", "access": json.dumps({"bots": ["Live"], "pages": ["notifications"]})})
+  pages_too = Access(
+    {"role": "viewer", "access": json.dumps({"bots": [], "pages": ["notifications", "server", "btcgate"]})}
+  )
+  for access, expected in ((bots_only, {"Live"}), (pages_too, {"Server", "BTCGate"})):
+    seen = {"bots": access.bots, "host": access.page("server"), "btcgate": access.page("btcgate")}
+    assert {note["bot"] for note in db.notes(**seen)} == expected
+    assert {note["bot"] for note in db.notes() if access.note(note)} == expected
+    assert db.unread(**seen) == len(expected)
