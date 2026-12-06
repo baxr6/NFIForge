@@ -226,3 +226,26 @@ def test_unchanged_state_is_not_resent_and_gauges_ride_along():
     ["status"],
   ]
   assert sent[2]["data"]["loop_s"] == 6 and sent[3]["data"]["latency_ms"] == 12
+
+
+async def test_read_marker_is_per_user(fake, tmp_path):
+  # a viewer marking notes read used to move the one shared marker, hiding them from the admin too
+  _, url, _ = fake
+  from nfiforge.app import create_app
+
+  config = _cfg(url)
+  config.data_dir = str(tmp_path)
+  app = create_app(config)
+  admin_transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1))
+  viewer_transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 2))
+  async with (
+    app.router.lifespan_context(app),
+    httpx.AsyncClient(transport=admin_transport, base_url="http://t") as admin,
+    httpx.AsyncClient(transport=viewer_transport, base_url="http://t") as viewer,
+  ):
+    await _signin(app, admin)
+    await _signin(app, viewer, role="viewer")
+    note = app.state.db.add_note("Fake", "alert", "bad", "k", "Fake: down")
+    assert (await viewer.post("/api/notifications/read", json={"id": note["id"]})).json()["unread"] == 0
+    listing = (await admin.get("/api/notifications")).json()
+    assert listing["unread"] >= 1 and listing["read"] < note["id"]
