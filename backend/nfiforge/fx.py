@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 
 # Active currencies with minor units from SIX ISO 4217 List One (2026-09-17), excluding fund codes.
 # https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+# fmt: off
 CURRENCIES = {
   "AED", "AFN", "ALL", "AMD", "AOA", "ARS", "AUD", "AWG", "AZN", "BAM", "BBD", "BDT", "BHD", "BIF", "BMD", "BND",
   "BOB", "BRL", "BSD", "BTN", "BWP", "BYN", "BZD", "CAD", "CDF", "CHF", "CLP", "CNY", "COP", "CRC", "CUP", "CVE",
@@ -31,6 +32,7 @@ CURRENCIES = {
   "VUV", "WST", "XAF", "XCD", "XOF", "XPF", "YER", "ZAR", "ZMW",
   # "SLE", "XCG", "ZWG",  # Omitted from the display picker.
 }
+# fmt: on
 DIRECT = ("AUD", "USD", "EUR", "GBP", "CAD", "CHF", "JPY")
 FRESH_S = 60  # ask again after this
 STALE_S = 300  # older than this and no rate is shown
@@ -91,7 +93,10 @@ class Fx:
         rate = usd["rate"] * usd_to_fiat
         if math.isfinite(rate) and rate > 0:
           have = self._rates[currency] = {
-            "currency": currency, "rate": rate, "ts": usd["ts"], "source": f"{usd['source']} + Frankfurter",
+            "currency": currency,
+            "rate": rate,
+            "ts": usd["ts"],
+            "source": f"{usd['source']} + Frankfurter",
             "reference_date": as_of.isoformat(),
           }
     return have if have and time.time() - have["ts"] <= STALE_S else None
@@ -106,7 +111,10 @@ class Fx:
         row = response.raise_for_status().json()
         as_of, rate = date.fromisoformat(row["date"]), float(row["rate"])
         if (
-          row["base"] == "USD" and row["quote"] == currency and math.isfinite(rate) and rate > 0
+          row["base"] == "USD"
+          and row["quote"] == currency
+          and math.isfinite(rate)
+          and rate > 0
           and -1 <= (today - as_of).days <= REFERENCE_MAX_DAYS
         ):
           have = self._references[currency] = (now, as_of, rate)

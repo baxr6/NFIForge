@@ -81,10 +81,7 @@ class SettingsStore:
     self.settings = self._load()
 
   def _load(self) -> Settings:
-    data = json.loads(self.path.read_text()) if self.path.exists() else {}
-    if data.get("fiat") in ("SLE", "XCG", "ZWG"):
-      data["fiat"] = None
-    settings = Settings.model_validate(data)
+    settings = Settings.model_validate(json.loads(self.path.read_text())) if self.path.exists() else Settings()
     for key, gauge in GAUGE_DEFAULTS.items():
       settings.gauges.setdefault(key, gauge.model_copy())
     return settings

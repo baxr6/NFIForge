@@ -1,17 +1,7 @@
-import json
-
 import httpx
 import pytest
 from nfiforge import fx
 from nfiforge.fx import Fx
-from nfiforge.settings import SettingsStore
-
-
-@pytest.mark.parametrize("code", ["SLE", "XCG", "ZWG"])
-def test_saved_omitted_currency_loads_as_off(tmp_path, code):
-  (tmp_path / "settings.json").write_text(json.dumps({"fiat": code, "timezone": "local"}))
-  settings = SettingsStore(tmp_path).settings
-  assert settings.fiat is None and settings.timezone == "local"
 
 
 async def test_rate_mid_fallback_and_stale(monkeypatch):
@@ -72,7 +62,9 @@ async def test_reference_conversion_reuses_rates_and_expires(monkeypatch):
       return httpx.Response(200, json={"result": {"USDTUSD": {"a": ["0.99"], "b": ["0.97"]}}}, request=request)
     currency = url.rsplit("/", 1)[-1]
     return httpx.Response(
-      200, json={"base": "USD", "quote": currency, "date": "2026-12-05", "rate": 0.3845}, request=request,
+      200,
+      json={"base": "USD", "quote": currency, "date": "2026-12-05", "rate": 0.3845},
+      request=request,
     )
 
   monkeypatch.setattr(httpx.AsyncClient, "get", get)

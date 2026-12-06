@@ -11,7 +11,7 @@ function formatter(currency: string, signDisplay: "auto" | "always" = "auto") {
 export function currencyLabel(code: string) {
   const name = names.of(code)
   const symbol = formatter(code).formatToParts(0).find((part) => part.type === "currency")?.value
-  return `${code}${name && name !== code ? ` — ${name}` : ""}${symbol && symbol !== code ? ` (${symbol})` : ""}`
+  return `${code}${name && name !== code ? ` - ${name}` : ""}${symbol && symbol !== code ? ` (${symbol})` : ""}`
 }
 
 const rate = ref<Rate | null>(null)
@@ -62,7 +62,7 @@ export function useFiat(quote: () => string) {
       if (!active.value) return ""
       const { currency, rate, source, ts, reference_date } = active.value
       const ago = Math.max(0, Math.round((now.value - ts * 1000) / 1000))
-      const shownRate = rate.toLocaleString("en-US", { maximumSignificantDigits: 10 })
+      const shownRate = rate.toFixed(currency === "JPY" ? 2 : 4)
       return `1 USDT ${reference_date ? "≈" : "="} ${shownRate} ${currency} · ${source} · ${ago < 90 ? `${ago}s` : `${Math.round(ago / 60)}m`} ago`
     }),
   }
