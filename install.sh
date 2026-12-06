@@ -493,6 +493,14 @@ ok "NFIForge v$VERSION is running"
 if [[ -n ${OLD_IMAGE_ID-} && $OLD_IMAGE_ID != "$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null)" ]]; then
   docker image rm "$OLD_IMAGE_ID" >/dev/null 2>&1 && ok "old image removed"
 fi
+# each update backup holds the whole data folder (gigabytes with BTCGate and order flow): keep only this update's
+if [[ -n $UPDATE ]]; then
+  removed=0
+  while IFS= read -r old_backup; do
+    rm -rf "$old_backup" && removed=$((removed + 1)) || warn "could not remove $old_backup"
+  done < <(find "$DIR/backups" -mindepth 1 -maxdepth 1 -type d -name '*-v*' 2>/dev/null | sort -r | tail -n +2)
+  (( removed == 0 )) || ok "removed $removed older update backup(s), kept $BK"
+fi
 # accounts replaced the access token (0.15): drop the old token line, and make the first admin if there is none
 if grep -qE '^access_token:' "$DIR/config.yaml"; then
   sed -i '/^access_token:/d' "$DIR/config.yaml" && ok "old access token removed from config.yaml (sign-in uses accounts now)"

@@ -440,7 +440,7 @@ With a Telegram bot set up, BTCGate sends the alerts you picked and answers comm
 
 | install | update |
 |---|---|
-| Docker | `./install.sh --update`: backs up config and data to `~/nfiforge/backups/<date>-v<old>`, rebuilds, restarts, and puts the old version back if anything fails |
+| Docker | `./install.sh --update`: backs up config and data to `~/nfiforge/backups/<date>-v<old>` (only the newest is kept), rebuilds, restarts, and puts the old version back if anything fails |
 | pipx | `nfiforge update`: downloads the newest release's wheel, installs it over this one, moves an injected BTCGate to the version this release pins, and restarts the service |
 
 The sidebar shows a note when a newer release is out. `nfiforge update` also updates the BTCGate package you injected
