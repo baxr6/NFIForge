@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.2.10 (2026-12-06)
 
 - `./install.sh --update` removes the image the old container ran, so updates no longer leave an unused image behind each time. Other images on the machine are not touched.
 
