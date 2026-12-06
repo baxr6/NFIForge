@@ -1,10 +1,31 @@
-import { ColorType, CrosshairMode, LineStyle, type DeepPartial, type ChartOptions } from "lightweight-charts"
+import { ColorType, CrosshairMode, LineStyle, TickMarkType, type DeepPartial, type ChartOptions, type Time } from "lightweight-charts"
+import { useSettings } from "@/stores/settings"
 
 // one look for every lightweight-chart: transparent canvas, faint horizontal grid, no hard borders
 export const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-export function baseOptions(minimal = false): DeepPartial<ChartOptions> {
+// axis and crosshair times in the timezone setting (the library itself always shows utc)
+export function timeOptions(): DeepPartial<ChartOptions> {
+  const timeZone = useSettings().s?.timezone === "local" ? undefined : "UTC"
+  const show = (time: Time, parts: Intl.DateTimeFormatOptions) =>
+    typeof time === "number" ? new Date(time * 1000).toLocaleString("en-GB", { timeZone, hour12: false, ...parts }) : String(time)
+  const ticks: Record<number, Intl.DateTimeFormatOptions> = {
+    [TickMarkType.Year]: { year: "numeric" },
+    [TickMarkType.Month]: { month: "short" },
+    [TickMarkType.DayOfMonth]: { day: "numeric" },
+    [TickMarkType.Time]: { hour: "2-digit", minute: "2-digit" },
+    [TickMarkType.TimeWithSeconds]: { hour: "2-digit", minute: "2-digit", second: "2-digit" },
+  }
   return {
+    localization: { timeFormatter: (time: Time) => show(time, { day: "numeric", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" }) },
+    timeScale: { tickMarkFormatter: (time: Time, type: TickMarkType) => show(time, ticks[type]) },
+  }
+}
+
+export function baseOptions(minimal = false): DeepPartial<ChartOptions> {
+  const time = timeOptions()
+  return {
+    ...time,
     autoSize: true,
     layout: {
       background: { type: ColorType.Solid, color: "transparent" },
@@ -17,7 +38,7 @@ export function baseOptions(minimal = false): DeepPartial<ChartOptions> {
     grid: { vertLines: { visible: false }, horzLines: { visible: !minimal, color: "rgba(36,46,59,0.45)" } },
     rightPriceScale: { visible: !minimal, borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.08 } },
     leftPriceScale: { visible: false },
-    timeScale: { visible: !minimal, borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 4 },
+    timeScale: { ...time.timeScale, visible: !minimal, borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 4 },
     crosshair: {
       mode: CrosshairMode.Normal,
       vertLine: { color: css("--line-bright"), width: 1, style: LineStyle.Dashed, labelBackgroundColor: css("--panel-raised") },

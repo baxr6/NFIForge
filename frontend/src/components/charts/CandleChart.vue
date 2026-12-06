@@ -5,7 +5,8 @@ import {
   type IChartApi, type ISeriesApi, type ISeriesMarkersPluginApi, type MouseEventParams, type Time, type UTCTimestamp,
 } from "lightweight-charts"
 import { decimals } from "@/lib/format"
-import { alpha, baseOptions, css } from "./chartTheme"
+import { alpha, baseOptions, css, timeOptions } from "./chartTheme"
+import { useSettings } from "@/stores/settings"
 import { tradeLines, tradeMarkers } from "./tradeMarks"
 
 export type Candle = { time: number; open: number; high: number; low: number; close: number; volume: number }
@@ -53,6 +54,9 @@ function setData() {
   const tradeMarks = (props.trade?.marks ?? []).map((mark) => ({ ...mark, side: props.trade!.side }))
   markerApi!.setMarkers(tradeMarkers([...tradeMarks, ...props.marks], new Set(props.candles.map((candle) => candle.time))))
 }
+
+const settings = useSettings()
+watch(() => settings.s?.timezone, () => chart?.applyOptions(timeOptions()))
 
 onMounted(() => {
   chart = createChart(el.value!, baseOptions())

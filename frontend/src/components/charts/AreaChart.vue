@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { AreaSeries, BaselineSeries, createChart, LastPriceAnimationMode, type IChartApi, type ISeriesApi, type UTCTimestamp } from "lightweight-charts"
-import { alpha, baseOptions, css } from "./chartTheme"
+import { alpha, baseOptions, css, timeOptions } from "./chartTheme"
+import { useSettings } from "@/stores/settings"
 
 // gradient area for equity (brand colours) or baseline for p&l (green above 0, red below); the live end pulses
 // after an update only: a nonstop pulse redrew every chart each frame (high cpu without a gpu)
@@ -15,6 +16,9 @@ const props = withDefaults(defineProps<{
 const el = ref<HTMLDivElement>()
 let chart: IChartApi | null = null
 let series: ISeriesApi<"Area"> | ISeriesApi<"Baseline"> | null = null
+
+const settings = useSettings()
+watch(() => settings.s?.timezone, () => chart?.applyOptions(timeOptions()))
 
 onMounted(() => {
   chart = createChart(el.value!, baseOptions(props.minimal))

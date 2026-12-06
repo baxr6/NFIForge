@@ -4,7 +4,8 @@ import {
   createChart, createSeriesMarkers, HistogramSeries, LineSeries, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi,
   type MouseEventParams, type SeriesMarker, type Time, type UTCTimestamp, type WhitespaceData,
 } from "lightweight-charts"
-import { alpha, baseOptions, css } from "@/components/charts/chartTheme"
+import { alpha, baseOptions, css, timeOptions } from "@/components/charts/chartTheme"
+import { useSettings } from "@/stores/settings"
 import type { Mark, TradeOverlay } from "@/components/charts/CandleChart.vue"
 import { tradeLines, tradeMarkers } from "@/components/charts/tradeMarks"
 import { cvd, fundingAt, imbalance, type Bar, type Derivs, type Heat, type OiRead, type Settings, type WallEvent, type Zone } from "@/lib/orderflow"
@@ -162,6 +163,9 @@ function emitView() {
   const rowPx = Math.abs((footprint.priceToCoordinate(lastClose) ?? 0) - (footprint.priceToCoordinate(lastClose + props.step) ?? 0))
   emit("view", { from, to, barPx, rowPx })
 }
+
+const settings = useSettings()
+watch(() => settings.s?.timezone, () => chart?.applyOptions(timeOptions()))
 
 onMounted(() => {
   chart = createChart(el.value!, { ...baseOptions(), rightPriceScale: { visible: true, borderVisible: false, scaleMargins: { top: 0.05, bottom: 0.05 } } })
