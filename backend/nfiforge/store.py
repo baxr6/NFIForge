@@ -467,6 +467,20 @@ class Store:
     count = lambda table: self._query(f"SELECT COUNT(*) FROM {table} WHERE bot = ?", (bot,))[0][0]  # noqa: E731
     return {part: sum(count(table) for table in tables) for part, tables in self.BOT_PARTS.items()}
 
+  # bots no longer configured (removed or renamed): their rows were only pruned by their own running loop, so they
+  # stayed for good. once such a bot has written nothing for GONE_DAYS (not a passing typo in config.yaml) its
+  # rows go. notes age out on their own and also hold Server / BTCGate rows, so they're left alone
+  GONE_DAYS = 30
+
+  def forget_gone(self, bots: set[str], now: float | None = None) -> dict[str, dict[str, int]]:
+    newest: dict[str, float] = {}
+    for table in ("equity", "excursions", "radar", "radar_logs", "loop_hist"):
+      for bot, last in self._query(f"SELECT bot, MAX(ts) FROM {table} GROUP BY bot"):
+        newest[bot] = max(newest.get(bot, 0.0), last or 0.0)
+    old = (now or time.time()) - self.GONE_DAYS * 86400
+    parts = ["equity", "excursions", "radar", "loops"]
+    return {bot: self.reset_bot(bot, parts) for bot, last in newest.items() if bot not in bots and last < old}
+
   # parts: keys of BOT_PARTS; the db_sig always goes, so the bot's database as it is now becomes the known one
   def reset_bot(self, bot: str, parts: list[str]) -> dict[str, int]:
     connection = self._connect()

@@ -175,6 +175,8 @@ def create_app(config: AppConfig) -> FastAPI:
 
   @asynccontextmanager
   async def lifespan(app: FastAPI):
+    for bot, gone in (await asyncio.to_thread(db.forget_gone, set(bots))).items():
+      log.info("removed bot %s: dropped its kept data %s", bot, gone)
     await host.start()
     for connector in bots.values():
       await connector.start()
