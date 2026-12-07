@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.3.4 (2026-12-07)
 
 - Admins can update a pipx install from the page: **update now** in the sidebar's new-release note runs `nfiforge update`, then the page reloads on the new version, or shows the update's output if it failed. Docker installs still show the installer command.
 - The Data card shows "Stream down" when the bot's message websocket is not connected. It used to show "Waiting for candle" for good, which looked like warm-up.
