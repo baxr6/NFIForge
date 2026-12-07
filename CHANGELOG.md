@@ -3,6 +3,12 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- The equity card uses the bot's `available_capital` as its starting capital when the config sets it, like freqtrade does. Without it the card says **start (derived)**, with a tooltip on how it differs from Telegram's Starting capital.
+- "since start" and "True net" are now **Trading P&L**, freqtrade's own profit figure.
+- The equity card shows freqtrade's **available to bot** (Telegram's Bot Owned) and when the chart's last snapshot was taken.
+
 ## 1.3.4 (2026-12-07)
 
 - Admins can update a pipx install from the page: **update now** in the sidebar's new-release note runs `nfiforge update`, then the page reloads on the new version, or shows the update's output if it failed. Docker installs still show the installer command.

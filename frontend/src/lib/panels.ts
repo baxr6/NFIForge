@@ -47,7 +47,7 @@ const STATIC: Record<string, PanelSpec> = {
   "money-equity": { ...card("Equity", "Trading", MONEY, "equity", 8, 4), minW: 5, minH: 3, card: false },  // big: full width on phones
   "money-open": card("Open P&L", "Trading", MONEY, "open"),
   "money-today": card("Today realised", "Trading", MONEY, "today"),
-  "money-net": card("True net", "Trading", MONEY, "net"),
+  "money-net": card("Trading P&L", "Trading", MONEY, "net"),
   "money-winrate": card("Win rate", "Trading", MONEY, "winrate"),
   "money-notional": card("Notional exposure", "Trading", MONEY, "notional"),
   "money-stake": card("Stake used", "Trading", MONEY, "stake"),
