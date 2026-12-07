@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.3.5 (2026-12-08)
 
 - The equity card uses the bot's `available_capital` as its starting capital when the config sets it, like freqtrade does. Without it the card says **start (derived)**, with a tooltip on how it differs from Telegram's Starting capital.
 - "since start" and "True net" are now **Trading P&L**, freqtrade's own profit figure.
