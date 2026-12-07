@@ -5,6 +5,7 @@ Update an install with `./install.sh --update`.
 
 ## Unreleased
 
+- Admins can update a pipx install from the page: **update now** in the sidebar's new-release note runs `nfiforge update`, then the page reloads on the new version, or shows the update's output if it failed. Docker installs still show the installer command.
 - The Data card shows "Stream down" when the bot's message websocket is not connected. It used to show "Waiting for candle" for good, which looked like warm-up.
 
 ## 1.3.3 (2026-12-07)

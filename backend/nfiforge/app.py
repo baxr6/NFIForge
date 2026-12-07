@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from nfiforge import __version__, share
+from nfiforge import __version__, share, updates
 from nfiforge.access import Access
 from nfiforge.access import clean as clean_access
 from nfiforge.alerts import Notifier
@@ -233,6 +233,7 @@ def create_app(config: AppConfig) -> FastAPI:
     "POST /api/manage/shares": "make share link",
     "DELETE /api/manage/shares/{share_id}": "revoke share link",
     "PUT /api/settings": "change settings",
+    "POST /api/update": "update NFIForge",
   }
 
   @app.middleware("http")
@@ -1144,6 +1145,19 @@ def create_app(config: AppConfig) -> FastAPI:
   @app.get("/api/update")
   async def update_info():
     return await check_update(config.update_check)
+
+  @app.post("/api/update")
+  async def update_start():
+    # admins only (ADMIN_PREFIXES); the page then waits for the new version, or shows the job's log when it failed
+    if not (await check_update(config.update_check))["newer"]:
+      raise HTTPException(409, "already on the newest version")
+    if (why := updates.blocker()) or (why := await asyncio.to_thread(updates.start)):
+      raise HTTPException(409, why)
+    return {"started": time.time()}
+
+  @app.get("/api/update/job")
+  async def update_job(since: float):
+    return await asyncio.to_thread(updates.job, since)
 
   @app.get("/api/host")
   async def host_state():

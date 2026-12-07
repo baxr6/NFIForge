@@ -351,3 +351,67 @@ def test_log_mask(line, masked):
   from nfiforge.connectors.freqtrade import mask_secrets
 
   assert mask_secrets(line) == masked
+
+
+async def test_update_button(fake, tmp_path, monkeypatch):
+  # admins start `nfiforge update` from the page: only with a newer release, where the install can, one at a time
+  _, url, _ = fake
+  from nfiforge import app as app_module
+  from nfiforge import updates
+
+  config = _cfg(url)
+  config.data_dir = str(tmp_path)
+  app = app_module.create_app(config)
+  release = {"newer": False}
+  monkeypatch.setattr(app_module, "check_update", lambda enabled: _done(release))
+  blocked, started = ["docker install: run ./install.sh --update"], []
+  monkeypatch.setattr(updates, "blocker", lambda: blocked[0])
+  busy = "an update is already running"
+  monkeypatch.setattr(updates, "start", lambda: started.append(1) or (None if len(started) == 1 else busy))
+  monkeypatch.setattr(updates, "job", lambda since: {"running": False, "log": [f"since {since:.0f}"]})
+  transport = httpx.ASGITransport(app=app)
+  async with (
+    app.router.lifespan_context(app),
+    httpx.AsyncClient(transport=transport, base_url="http://t") as admin,
+    httpx.AsyncClient(transport=transport, base_url="http://t") as viewer,
+  ):
+    await _signin(app, admin)
+    await _signin(app, viewer, role="viewer", name="v")
+    assert (await viewer.post("/api/update", json={})).status_code == 403
+    assert (await viewer.get("/api/update/job?since=1")).status_code == 403
+    response = await admin.post("/api/update", json={})
+    assert response.status_code == 409 and response.json()["detail"] == "already on the newest version"
+    release["newer"] = True
+    response = await admin.post("/api/update", json={})
+    assert response.status_code == 409 and "docker" in response.json()["detail"] and not started
+    blocked[0] = None
+    response = await admin.post("/api/update", json={})
+    assert response.status_code == 200 and response.json()["started"] > 0
+    response = await admin.post("/api/update", json={})
+    assert response.status_code == 409 and response.json()["detail"] == "an update is already running"
+    assert (await admin.get("/api/update/job?since=5")).json() == {"running": False, "log": ["since 5"]}
+
+
+async def _done(value):
+  return value
+
+
+def test_update_blocker_and_start(monkeypatch):
+  from nfiforge import updates
+
+  monkeypatch.setattr(updates.Path, "exists", lambda self: False)
+  monkeypatch.delenv("INVOCATION_ID", raising=False)
+  assert "nfiforge update" in updates.blocker()  # not the systemd service
+  monkeypatch.setenv("INVOCATION_ID", "x")
+  monkeypatch.setattr(updates.shutil, "which", lambda name: f"/usr/bin/{name}")
+  assert updates.blocker() is None
+  calls = []
+
+  def run(args, **kwargs):
+    calls.append(args)
+    error = "Failed to start transient service unit: Unit nfiforge-update.service was already loaded"
+    return updates.subprocess.CompletedProcess(args, 1, "", error)
+
+  monkeypatch.setattr(updates.subprocess, "run", run)
+  assert updates.start() == "an update is already running"
+  assert calls[0][:4] == ["systemd-run", "--user", "--collect", "--quiet"] and calls[0][-2:] == ["nfiforge", "update"]

@@ -2,7 +2,7 @@
 import { computed } from "vue"
 import { navGroups } from "@/router"
 import { features } from "@/lib/features"
-import { update } from "@/lib/update"
+import { resetUpdate, startUpdate, update, updating } from "@/lib/update"
 import { useAuth } from "@/stores/auth"
 import { useLive } from "@/stores/live"
 
@@ -29,9 +29,16 @@ const botsAll = computed(() => Object.keys(live.bots).length)
       <span class="text-[10px] num text-faint mt-0.5">v{{ version }}</span>
       <slot name="header-action" />
     </div>
-    <a v-if="update" :href="update.url" target="_blank" rel="noopener" class="mx-4 -mt-2 mb-2 text-[11px] text-warn hover:underline">
-      ↑ v{{ update.latest }} available · {{ update.how }}
-    </a>
+    <div v-if="update" class="mx-4 -mt-2 mb-2 text-[11px] text-warn">
+      <a :href="update.url" target="_blank" rel="noopener" class="hover:underline">↑ v{{ update.latest }} available</a>
+      <template v-if="!update.button"> · {{ update.how }}</template>
+      <button v-else-if="!updating" class="ml-1 px-1.5 rounded border border-warn hover:bg-hover" @click="startUpdate">update now</button>
+      <span v-else-if="updating.state === 'updating'" class="ml-1 text-dim">updating…</span>
+      <div v-else class="mt-1">
+        update failed · <button class="underline" @click="resetUpdate">retry</button>
+        <pre class="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-[10px] text-dim bg-raised rounded p-1">{{ updating.log.join("\n") }}</pre>
+      </div>
+    </div>
     <nav class="flex-1 overflow-auto px-2">
       <div v-for="group in navGroups" :key="group.title" class="mb-4">
         <div class="px-2 mb-1 text-[11px] font-semibold tracking-widest text-faint">{{ group.title }}</div>
