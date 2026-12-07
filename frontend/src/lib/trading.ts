@@ -22,6 +22,8 @@ export function createTradingData(picked: Ref<string | null>) {
   const maxSlots = computed(() => Math.max(Number(bot.value?.config?.max_open_trades) || 0, 0) || open.value.length)
   const wallet = computed<number | null>(() => walletOf(bot.value?.balance))
   const start = computed<number | null>(() => startOf(bot.value))
+  const fixedStart = computed(() => startFixed(bot.value))
+  const botOwned = computed(() => botOwnedOf(bot.value?.balance))
   const openPnl = computed(() => open.value.reduce((sum, trade) => sum + (trade.profit_abs ?? 0), 0))
   const equity = computed(() => (wallet.value == null ? null : wallet.value + openPnl.value))
   const stakeIn = computed(() => open.value.reduce((sum, trade) => sum + (trade.stake_amount ?? 0), 0))
@@ -68,6 +70,11 @@ export function createTradingData(picked: Ref<string | null>) {
     eqHist.value = rows.map((point: any) => ({ time: Math.floor(point.ts), value: +point.equity.toFixed(2) }))
     eqOpen.value = rows.map((point: any) => ({ time: point.ts, open: point.open_pnl }))
   }
+  // when the chart's newest point was taken, in the display timezone
+  const lastSnapshot = computed(() => {
+    const last = eqHist.value[eqHist.value.length - 1]
+    return last ? new Date(last.time * 1000).toLocaleString("en-GB", { timeZone: utc.value ? "UTC" : undefined, hour12: false, dateStyle: "short", timeStyle: "short" }) : null
+  })
   watch(picked, loadEquity)
 
   // regular 5 min grid (lightweight-charts spaces points by index, so gaps must be filled):
@@ -149,7 +156,7 @@ export function createTradingData(picked: Ref<string | null>) {
   onBeforeUnmount(() => { clearInterval(clock); clearInterval(eqTimer) })
 
   return {
-    picked, bot, utc, host, events, now, open, maxSlots, wallet, start, openPnl, equity, stakeIn, notional, stakeUsed, slotsUsed,
+    picked, bot, utc, host, events, now, open, maxSlots, wallet, start, fixedStart, botOwned, lastSnapshot, openPnl, equity, stakeIn, notional, stakeUsed, slotsUsed,
     profit, drawdown, liqNearest, wins, losses, ci, quote, dayStart, todayCloses, todayRealised, todaySeries, eqHist,
     lastLoopAge, loopAgo, lastCandle, dataCard, botCard, apiLevel, serverLevel, riskLevel, pulse, btcCandles,
   }
@@ -172,15 +179,28 @@ export function useTrading(): TradingData {
 
 // the stake coin's own wallet balance, without open p&l (freqtrade's "total" adds the positions' collateral, which on
 // live futures already holds their unrealised p&l, so wallet + open p&l from it counted the open loss twice)
+// freqtrade's bot_owned on the stake coin's wallet (telegram /balance "Bot Owned"); null when not reported
+export function botOwnedOf(bal: Record<string, any> | null | undefined): number | null {
+  const currency = (bal?.currencies ?? []).find((entry: Record<string, any>) => entry.currency === bal?.stake && !entry.is_position)
+  return currency?.bot_owned ?? null
+}
+
 export function walletOf(bal: Record<string, any> | null | undefined): number | null {
   if (!bal) return null
   const currency = (bal.currencies ?? []).find((entry: Record<string, any>) => entry.currency === bal.stake && !entry.is_position)
   return currency?.balance ?? bal.total ?? null
 }
 
-// what the bot started with: wallet minus closed profit minus the partial-exit profit of open trades. freqtrade's
-// starting_capital leaves that last part out, so grind and de-risk sells on open trades moved its start
+// what the bot started with: its config's available_capital when set (freqtrade's own fixed starting capital), else
+// wallet minus closed profit minus the partial-exit profit of open trades. freqtrade's derived starting_capital leaves
+// that last part out, so grind and de-risk sells on open trades moved its start. a derived start moves with deposits
+// and withdrawals, freqtrade's too
+export function startFixed(bot: Record<string, any> | null | undefined): boolean {
+  return bot?.config?.available_capital != null && Number.isFinite(Number(bot.config.available_capital))
+}
+
 export function startOf(bot: Record<string, any> | null | undefined): number | null {
+  if (startFixed(bot)) return Number(bot!.config.available_capital)
   const wallet = walletOf(bot?.balance)
   const closed = bot?.profit?.profit_closed_coin
   if (wallet == null || closed == null) return bot?.balance?.starting_capital ?? null

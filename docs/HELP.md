@@ -505,5 +505,11 @@ NFIForge never writes a bot's files.
 
 **Does BTCGate change what my bots do?** No. It labels and alerts; it never blocks, sizes or trades.
 
+**Why is the equity card's start different from Telegram's Starting capital?** With `available_capital` in the bot's
+config, both show that figure (the card says **starting capital**). Without it, both are worked out from the wallet, so
+both move with deposits and withdrawals. The card's **start (derived)** also leaves out the profit of grind and
+de-risk sells on open trades, which moves Telegram's figure. **Trading P&L** is freqtrade's own profit figure and
+doesn't depend on either.
+
 **Is it safe to open over my home network?** That option is plain http, so passwords cross the network unencrypted.
 Tailscale, or a reverse proxy with https in front of NFIForge, is the safe way.
