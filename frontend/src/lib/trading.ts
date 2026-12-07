@@ -98,6 +98,13 @@ export function createTradingData(picked: Ref<string | null>) {
     const candleEvents = events.value.filter((event) => event.type === "new_candle")
     return candleEvents.length ? candleEvents[candleEvents.length - 1].ts : null
   })
+  // data card: no message stream means no candles will ever arrive, so say so instead of waiting
+  const dataCard = computed(() => {
+    const pairs = `${bot.value?.whitelist?.whitelist?.length ?? 0} pairs`
+    if (bot.value?.connected && !bot.value?.ws_connected) return { value: "Stream down", detail: `${pairs} · no live messages from bot`, level: "bad" as Level }
+    if (!lastCandle.value) return { value: "Waiting for candle", detail: `${pairs} · last candle`, level: "ok" as Level }
+    return { value: `Fresh · ${age(lastCandle.value, now.value)} ago`, detail: `${pairs} · last candle`, level: (now.value - lastCandle.value > 900 ? "warn" : "ok") as Level }
+  })
   const botCard = computed(() => {
     const state = bot.value?.config?.state ?? "unknown"
     const stale = lastLoopAge.value != null && lastLoopAge.value > 60
@@ -144,7 +151,7 @@ export function createTradingData(picked: Ref<string | null>) {
   return {
     picked, bot, utc, host, events, now, open, maxSlots, wallet, start, openPnl, equity, stakeIn, notional, stakeUsed, slotsUsed,
     profit, drawdown, liqNearest, wins, losses, ci, quote, dayStart, todayCloses, todayRealised, todaySeries, eqHist,
-    lastLoopAge, loopAgo, lastCandle, botCard, apiLevel, serverLevel, riskLevel, pulse, btcCandles,
+    lastLoopAge, loopAgo, lastCandle, dataCard, botCard, apiLevel, serverLevel, riskLevel, pulse, btcCandles,
   }
 }
 

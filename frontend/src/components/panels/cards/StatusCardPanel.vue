@@ -25,8 +25,7 @@ const controlling = ref(false)
     </Drawer>
   </div>
   <StatusCard v-else-if="props.card === 'exchange'" class="h-full" title="Exchange" :value="trading.bot?.latency_ms != null ? `API ${Math.round(trading.bot.latency_ms)} ms` : '–'" detail="round trip to the bot" :level="trading.apiLevel" />
-  <StatusCard v-else-if="props.card === 'data'" class="h-full" title="Data" :value="trading.lastCandle ? `Fresh · ${age(trading.lastCandle, trading.now)} ago` : 'Waiting for candle'"
-    :detail="`${trading.bot?.whitelist?.whitelist?.length ?? 0} pairs · last candle`" :level="trading.lastCandle && trading.now - trading.lastCandle > 900 ? 'warn' : 'ok'" />
+  <StatusCard v-else-if="props.card === 'data'" class="h-full" title="Data" :value="trading.dataCard.value" :detail="trading.dataCard.detail" :level="trading.dataCard.level" />
   <StatusCard v-else-if="props.card === 'server'" class="h-full" title="Server" :value="trading.host.cpu != null ? `CPU ${trading.host.cpu.toFixed(0)}% · RAM ${trading.host.ram.toFixed(0)}%` : '–'"
     :detail="trading.host.disk != null ? `disk ${trading.host.disk.toFixed(0)}% · load ${trading.host.load.toFixed(2)}/core` : ''" :level="trading.serverLevel" />
   <StatusCard v-else class="h-full" title="Risk" :value="trading.riskLevel === 'ok' ? 'Safe' : trading.riskLevel === 'warn' ? 'Watch' : 'At risk'"
