@@ -229,6 +229,7 @@ nfiforge update
 ```
 
 It downloads the newest release's `.whl`, installs it over the old one (BTCGate is kept) and restarts the service.
+Admins can also press **update now** in the sidebar when a newer release is out.
 Versions before 1.1.4 don't have this command: update once by hand with the new `.whl`
 (`pipx install --force ./nfiforge-<version>-py3-none-any.whl`, then `systemctl --user restart nfiforge`). Check the
 version afterwards: the sidebar shows it, or `pipx list | grep nfiforge`.

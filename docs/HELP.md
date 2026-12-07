@@ -443,8 +443,11 @@ With a Telegram bot set up, BTCGate sends the alerts you picked and answers comm
 | Docker | `./install.sh --update`: backs up config and data to `~/nfiforge/backups/<date>-v<old>` (only the newest is kept), rebuilds, restarts, and puts the old version back if anything fails |
 | pipx | `nfiforge update`: downloads the newest release's wheel, installs it over this one, moves an injected BTCGate to the version this release pins, and restarts the service |
 
-The sidebar shows a note when a newer release is out. `nfiforge update` also updates the BTCGate package you injected
-when the release pins a newer one; the BTCGate page shows a note with the command if it is still older.
+The sidebar shows a note when a newer release is out. On a pipx install running as the `nfiforge` service, admins
+also get an **update now** button there: it runs `nfiforge update` in the background, and the page reloads on the new
+version (or shows the update's output if it failed). Docker installs show the `./install.sh --update` command instead.
+`nfiforge update` also updates the BTCGate package you injected when the release pins a newer one; the BTCGate page
+shows a note with the command if it is still older.
 
 ## Data and backups
 
