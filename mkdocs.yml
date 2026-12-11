@@ -43,6 +43,10 @@ nav:
   - Home: index.md
   - Help: HELP.md
   - BTCGate: BTCGATE.md
+  - Guides:
+      - Monitor several bots: MULTI_BOT.md
+      - Phone alerts: PHONE_ALERTS.md
+      - NFIForge and FreqUI: FREQUI.md
   - Design notes:
       - Order flow: ORDERFLOW.md
       - Sharing and access: SHARING.md

@@ -38,5 +38,11 @@ front ORDERFLOW.md "Order flow page: footprint and order book - NFIForge" \
   "The NFIForge order flow page: footprint chart and order book for one pair, from free exchange data."
 front SHARING.md "Sharing, viewer access and CSV export - NFIForge" \
   "NFIForge share links without amounts, viewer accounts, and CSV or Excel export."
+front MULTI_BOT.md "Monitor several freqtrade bots on one screen - NFIForge" \
+  "One dashboard for all your freqtrade bots: a tab per bot, risk, funding and alerts, local or on other machines."
+front PHONE_ALERTS.md "Phone alerts for freqtrade bots: down, stuck, liquidation - NFIForge" \
+  "Push alerts to your phone when a freqtrade bot goes down, gets stuck or a trade nears liquidation, even with the app closed."
+front FREQUI.md "NFIForge and FreqUI: freqtrade dashboards compared" \
+  "What FreqUI, FTUI and NFIForge each do, and when to use which. NFIForge runs next to FreqUI on the same REST API."
 front changelog.md "NFIForge changelog" \
   "Every NFIForge release and what changed in it."

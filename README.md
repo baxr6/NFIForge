@@ -24,6 +24,9 @@ What works is below, what changed in [CHANGELOG.md](CHANGELOG.md).
 How to use it, page by page: [docs/HELP.md](docs/HELP.md) (also in the app under **Help**). Docs site:
 https://baxr6.github.io/NFIForge/
 
+Guides: [monitor several freqtrade bots](docs/MULTI_BOT.md) · [phone alerts for freqtrade](docs/PHONE_ALERTS.md) ·
+[NFIForge and FreqUI](docs/FREQUI.md)
+
 Quick start (Docker; each bot needs its `api_server` on first, see [Install](#install)):
 
 ```bash
@@ -32,16 +35,16 @@ cd NFIForge
 ./install.sh
 ```
 
-![Trading page](docs/screenshots/trading.png)
+![NFIForge Trading page: bot status, equity, P&L, gauges for stake, slots, drawdown and liquidation distance, and a card per open trade](docs/screenshots/trading.png)
 
 <details>
 <summary>More screenshots</summary>
 
 | | |
 |---|---|
-| ![Analytics](docs/screenshots/analytics.png) Analytics | ![Chart](docs/screenshots/chart.png) Chart |
-| ![Positions](docs/screenshots/positions.png) Positions | ![Signal Radar](docs/screenshots/radar.png) Signal Radar |
-| ![Trade History](docs/screenshots/history.png) Trade History | <img src="docs/screenshots/trading_phone.png" alt="Phone" width="260"> Phone |
+| ![NFIForge Analytics page: freqtrade profit over time and breakdowns by tag, exit and pair](docs/screenshots/analytics.png) Analytics | ![NFIForge Chart page: the bot's candles and indicator columns with its trades marked](docs/screenshots/chart.png) Chart |
+| ![NFIForge Positions page: open freqtrade trades, one row per trade](docs/screenshots/positions.png) Positions | ![NFIForge Signal Radar: entry signals per pair and candle, and why each did or didn't trade](docs/screenshots/radar.png) Signal Radar |
+| ![NFIForge Trade History: closed freqtrade trades with their results](docs/screenshots/history.png) Trade History | <img src="docs/screenshots/trading_phone.png" alt="NFIForge Trading page on a phone, installed as a home-screen app" width="260"> Phone |
 
 Screenshots use the demo bot (`scripts/demo_bot.py`), not real trades.
 
