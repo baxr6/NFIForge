@@ -20,7 +20,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       # CVE-2026-104874: ccxt pins multidict 6.7.1 (aiohttp, market prices only); drop once ccxt moves
-      - run: pip install . pip-audit && pip-audit --skip-editable --ignore-vuln CVE-2026-104874
+      # PYSEC-2026-4403..4406: orjson 3.13.0 via ccxt (exchange responses only), no fixed release yet; drop once orjson ships one
+      - run: >-
+          pip install . pip-audit && pip-audit --skip-editable --ignore-vuln CVE-2026-104874
+          --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
       - run: cd frontend && npm ci && npm audit --omit=dev
