@@ -1,4 +1,6 @@
-# Order Flow page: design (21/10/2026; steps 1-4 built)
+# Order flow: footprint chart and order book
+
+Design notes, 21/10/2026; steps 1-4 built.
 
 One page, **Order Flow** (`/orderflow`), that shows trades (footprint) and resting orders
 (order book) for one pair at a time, at the standard of ATAS, Bookmap, Exocharts and Sierra

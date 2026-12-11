@@ -1,4 +1,6 @@
-# Sharing, access and export (design)
+# Share links, viewer access and CSV export
+
+Design notes.
 
 Three additions, taken from what nfi-desk offers: a share link that shows results without amounts, per-user access
 for viewers, and downloading tables as CSV / Excel. Admins keep full access; nothing changes for existing accounts
