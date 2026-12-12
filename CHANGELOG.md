@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.3.6 (2026-12-12)
 
 - Security: NFIForge no longer loads `orjson`, which ccxt installs and which has unpatched vulnerabilities (CVE-2026-111182, CVE-2026-111186, CVE-2026-111189, CVE-2026-120506). ccxt uses Python's own `json` instead.
 
