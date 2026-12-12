@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Security: NFIForge no longer loads `orjson`, which ccxt installs and which has unpatched vulnerabilities (CVE-2026-111182, CVE-2026-111186, CVE-2026-111189, CVE-2026-120506). ccxt uses Python's own `json` instead.
+
 ## 1.3.5 (2026-12-08)
 
 - The equity card uses the bot's `available_capital` as its starting capital when the config sets it, like freqtrade does. Without it the card says **start (derived)**, with a tooltip on how it differs from Telegram's Starting capital.

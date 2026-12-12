@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      # PYSEC-2026-4403..4406: orjson 3.13.0 via ccxt (exchange responses only), no fixed release yet; drop once orjson ships one
+      # PYSEC-2026-4403..4406: orjson, installed by ccxt but never loaded (blocked in nfiforge/__init__.py); drop once ccxt drops it or orjson is fixed
       - run: >-
           pip install . pip-audit && pip-audit --skip-editable
           --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404
