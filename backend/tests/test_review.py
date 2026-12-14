@@ -415,3 +415,21 @@ def test_update_blocker_and_start(monkeypatch):
   monkeypatch.setattr(updates.subprocess, "run", run)
   assert updates.start() == "an update is already running"
   assert calls[0][:4] == ["systemd-run", "--user", "--collect", "--quiet"] and calls[0][-2:] == ["nfiforge", "update"]
+
+
+async def test_no_api_docs_and_frame_headers(fake):
+  # the api map isn't public, and no answer may be framed by another site
+  _, url, _ = fake
+  from nfiforge.app import create_app
+
+  app = create_app(_cfg(url))
+  transport = httpx.ASGITransport(app=app)
+  async with app.router.lifespan_context(app), httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+    for path in ("/openapi.json", "/docs", "/redoc"):
+      response = await client.get(path)
+      assert "openapi" not in response.text and "swagger" not in response.text.lower(), path
+    for response in (await client.get("/api/health"), await client.get("/api/bots")):  # public and refused alike
+      assert response.headers["x-frame-options"] == "DENY"
+      assert response.headers["content-security-policy"] == "frame-ancestors 'none'"
+      assert response.headers["x-content-type-options"] == "nosniff"
+    assert (await client.get("/api/bots")).status_code == 401

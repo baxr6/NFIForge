@@ -197,7 +197,10 @@ def create_app(config: AppConfig) -> FastAPI:
     await asyncio.gather(alerts, record, measure, return_exceptions=True)
     await asyncio.gather(host.stop(), market.close(), *(connector.stop() for connector in bots.values()))
 
-  app = FastAPI(title="NFIForge", version=__version__, lifespan=lifespan)
+  # no /docs or /openapi.json: they answered without signing in and mapped the whole api
+  app = FastAPI(
+    title="NFIForge", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+  )
   app.state.bots, app.state.hub, app.state.settings, app.state.db = bots, hub, store, db
   app.state.notifier = notifier
 
@@ -275,6 +278,20 @@ def create_app(config: AppConfig) -> FastAPI:
     if writes and "application/json" not in request.headers.get("content-type", ""):
       return JSONResponse({"detail": "send json"}, status_code=415)
     return await call_next(request)
+
+  # every answer: no page of ours inside another site's frame (clickjacking a signed-in admin), no type sniffing
+  SECURITY_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+  }
+
+  @app.middleware("http")
+  async def _security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for key, value in SECURITY_HEADERS.items():
+      response.headers.setdefault(key, value)
+    return response
 
   def _start_session(request: Request, response: Response, user: dict) -> None:
     session_id, sid_hash = new_secret()
