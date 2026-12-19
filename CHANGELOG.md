@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.3.9 (2026-12-20)
 
 - The trade view lists NFI's **grind buys**: level, coins, price, profit, and the reason NFI bought (its `g0` to `g27` entry conditions). NFI only writes the reason to the bot's log, so NFIForge keeps it from there as it reads it. A – means no reason was seen: an add by hand, or a buy from before this version.
 - Grinds are called `grind_1` everywhere, as in NFI's order tags and Telegram messages. Positions said `g1`, which is also the name of one of NFI's entry conditions.
