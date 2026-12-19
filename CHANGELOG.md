@@ -3,6 +3,12 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Admins can preview and publish selected bots at `/live` with custom names, descriptions, themes and sections. The dashboard refreshes every minute from existing trade history and includes a profit calendar, performance charts and bot comparisons.
+- Publication changes are audited. Admins can delay results by up to 24 hours. Stale results are hidden after three minutes, and detected bot replacements suspend publication.
+- NFIForge rejects duplicate API workers sharing a data directory. Leave `WEB_CONCURRENCY` unset or set it to `1`.
+
 ## 1.3.8 (2026-12-19)
 
 - The **or one grind** exit buttons show each grind's own profit: worked out like NFI's "Grind profit" (buy price against the live price, no fees, no leverage). Green when that grind is in profit.
