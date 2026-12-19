@@ -4,7 +4,7 @@ import ConfirmStep from "@/components/trades/ConfirmStep.vue"
 import EntryForm from "@/components/trades/EntryForm.vue"
 import PriceBox from "@/components/trades/PriceBox.vue"
 import { money } from "@/lib/format"
-import { openGrinds } from "@/lib/risk"
+import { grindProfit, openGrinds, type OpenGrind } from "@/lib/risk"
 import { tradeAction, useTradeAccess } from "@/lib/tradeActions"
 import { filledOrders, type Trade } from "@/lib/trades"
 import { useLive } from "@/stores/live"
@@ -30,6 +30,8 @@ const exitStep = ref<"form" | "check">("form")
 const grind = ref("")
 const grinds = computed(() => (isNfi.value ? openGrinds(shownTrade.value) : []))
 const picked = computed(() => grinds.value.find((held) => held.level === grind.value))
+// each grind's profit at the live price, as NFI's grind exit message shows it
+const grindPct = (held: OpenGrind) => grindProfit(shownTrade.value, held, now.value ?? shownTrade.value.current_rate ?? 0)
 const amount = computed(() => Math.min(picked.value?.amount ?? Infinity, (shownTrade.value.amount ?? 0) * Math.min(part.value, 100) / 100))
 function pickGrind(level: string) {
   const held = grinds.value.find((open) => open.level === level)
@@ -103,7 +105,7 @@ const inp = "mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 tex
         </div>
         <div v-if="grinds.length" class="flex flex-wrap items-center gap-2">
           <span class="text-dim">or one grind</span>
-          <button v-for="held in grinds" :key="held.level" :class="[btn, grind === held.level ? 'border-brand-b text-ink' : 'border-line text-dim hover:text-ink']" @click="pickGrind(held.level)">{{ held.level }} · {{ +held.amount.toPrecision(4) }} {{ coin }} @ {{ +held.price.toPrecision(5) }}</button>
+          <button v-for="held in grinds" :key="held.level" :class="[btn, grind === held.level ? 'border-brand-b text-ink' : 'border-line text-dim hover:text-ink']" @click="pickGrind(held.level)">{{ held.level }} · {{ +held.amount.toPrecision(4) }} {{ coin }} @ {{ +held.price.toPrecision(5) }}<template v-if="grindPct(held) !== null"> · <span :class="grindPct(held)! >= 0 ? 'text-up' : 'text-down'">{{ grindPct(held)! >= 0 ? "+" : "" }}{{ grindPct(held)!.toFixed(1) }}%</span></template></button>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="text-dim">Order type

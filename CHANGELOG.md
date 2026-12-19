@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- The **or one grind** exit buttons show each grind's own profit: worked out like NFI's "Grind profit" (buy price against the live price, no fees, no leverage). Green when that grind is in profit.
+
 ## 1.3.7 (2026-12-17)
 
 - `/docs` and `/openapi.json` are gone. They answered without signing in and listed the whole API.

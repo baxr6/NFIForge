@@ -77,6 +77,12 @@ export function openGrinds(trade: Trade): OpenGrind[] {
   return [...out.values()].filter((held) => held.amount > 0)
 }
 
+// one open grind's profit at a price, as NFI's "Grind profit": vs the grind's own buy price, no fees, no leverage
+export function grindProfit(trade: Trade, held: OpenGrind, price: number): number | null {
+  if (!held.price || !price) return null
+  return ((trade.is_short ? -1 : 1) * (price - held.price) / held.price) * 100
+}
+
 // short form for a table cell: "g1×2 · g3 · bb"
 const SHORT: Record<string, string> = { buyback: "bb", rebuy: "rebuy", "manual add": "man", add: "add" }
 export function ladderShort(trade: Trade): string {
