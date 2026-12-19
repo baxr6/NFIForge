@@ -15,7 +15,11 @@ export default defineConfig({
   plugins: [vue(), tailwindcss(), { name: "html-version", transformIndexHtml: (html) => html.replace("%VERSION%", version) }],
   define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: { port: 5173, proxy },
+  server: { port: 5173, proxy, headers: {
+    "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  } },
   preview: { proxy },
   build: { outDir: "dist", chunkSizeWarningLimit: 1500 },
 })

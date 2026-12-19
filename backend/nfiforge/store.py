@@ -346,6 +346,13 @@ class Store:
   # ---------------------------------------------------------------------------
   # SHARE LINKS
   # ---------------------------------------------------------------------------
+  def dashboard(self) -> dict:
+    rows = self._query("SELECT v FROM meta WHERE k = 'dashboard'")
+    return json.loads(rows[0][0]) if rows else {"title": "Bot performance", "bots": [], "enabled": False}
+
+  def save_dashboard(self, config: dict) -> None:
+    self._query("INSERT OR REPLACE INTO meta VALUES ('dashboard', ?)", (json.dumps(config),), write=True)
+
   def add_share(self, code_hash: str, name: str, bots: list[str], options: dict, expires: float | None) -> int:
     connection = self._connect()
     try:

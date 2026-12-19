@@ -2,7 +2,7 @@ import asyncio
 
 import httpx
 import pytest
-from nfiforge import share
+from nfiforge import dashboard, share
 from nfiforge.access import clean as clean_access
 from test_access import _cfg
 from test_phase0 import _signin, _wait
@@ -192,3 +192,287 @@ async def test_share_rate_limit(fake, tmp_path):
   ):
     got = await asyncio.gather(*(client.get("/api/share/" + "y" * 43) for _ in range(65)))
     assert sorted({response.status_code for response in got}) == [404, 429]
+
+
+async def test_dashboard(fake, tmp_path):
+  from nfiforge.app import create_app
+
+  _, url, _ = fake
+  app = create_app(_cfg(url, tmp_path))
+  transport = httpx.ASGITransport(app=app)
+  async with (
+    app.router.lifespan_context(app),
+    httpx.AsyncClient(transport=transport, base_url="http://t") as admin,
+    httpx.AsyncClient(transport=transport, base_url="http://t") as anon,
+  ):
+    await _signin(app, admin)
+    bot = app.state.bots["Fake"]
+    assert await _wait(lambda: bot.history and bot.state["balance"])
+    path = "/api/manage/live"
+    body = {
+      "title": "Results",
+      "public_url": "https://results.example.org/live",
+      "sections": dashboard.DEFAULT,
+      "bots": [{"bot": "Fake", "name": "Atlas", "description": "<b>test</b>"}],
+    }
+    assert (await anon.post(path, json=body)).status_code == 401
+    assert (await anon.get(path)).status_code == 401
+    assert (await admin.post(path, json={**body, "bots": body["bots"] * 2})).status_code == 422
+
+    async def preview(settings):
+      response = await admin.post(path + "?preview=true", json=settings)
+      assert response.status_code == 200
+      return {"X-Dashboard-Preview": response.headers["x-dashboard-preview"]}
+
+    assert (await admin.post(path, json=body)).status_code == 409
+    for url in (
+      "javascript:alert(1)",
+      "http://example.org/live",
+      "https://user:pwd@example.org/live",
+      "https://example.org/admin",
+    ):
+      assert (await admin.post(path, json=body | {"public_url": url})).status_code == 422
+    headers = await preview(body)
+    assert (await anon.get("/api/live")).status_code == 404
+    assert (await admin.post(path, json=body, headers=headers)).json()["enabled"]
+    assert (await admin.get(path)).json()["public_url"] == body["public_url"]
+    result = await anon.get("/api/live")
+    assert "results.example.org" not in result.text
+    assert result.headers["cache-control"] == "no-store"
+    assert "Fake" not in result.text and result.content == (await anon.get("/api/live")).content
+    (row,) = result.json()["bots"]
+    assert row["name"] == "Atlas" and "open" not in row and "closed" not in row
+    _no_amounts(row, bot.state, list(bot.history.values()))
+    assert "direction" not in row["ranges"]["0"]
+    assert (await admin.post(path, json={**body, "sections": ["raw"]})).status_code == 422
+    calendar = {**body, "sections": ["calendar"]}
+    assert (await admin.post(path, json=calendar, headers=headers)).status_code == 409
+    assert (await admin.post(path, json=calendar, headers=await preview(calendar))).status_code == 200
+    hidden = (await anon.get("/api/live")).json()["bots"][0]
+    assert "daily" in hidden and "recent" not in hidden and "months" not in hidden
+    assert not any(hidden["ranges"].values())
+    assert all(set(d) == {"day", "pct", "trades"} for d in hidden["daily"])
+    bot._set("config", {**bot.state["config"], "dry_run": False})
+    assert (await anon.get("/api/live")).status_code == 404
+    assert app.state.db.dashboard()["suspended"]
+    assert not (await admin.get(path)).json()["enabled"]
+    assert (await admin.post(path, json=body, headers=await preview(body))).status_code == 200
+    bot._set("fresh_db", True)
+    assert not app.state.db.dashboard()["enabled"]
+    assert (await admin.post(path + "?preview=true", json=body)).status_code == 409
+    assert (await admin.delete(path)).status_code == 200
+    assert (await anon.get("/api/live")).status_code == 404
+    events = app.state.db.audit()
+    assert {e["action"] for e in events if e["status"] == 200 and e["user"] == "t-admin"} >= {
+      "preview dashboard",
+      "publish dashboard",
+      "update dashboard",
+      "unpublish dashboard",
+    }
+    suspended = [e["target"] for e in events if e["action"] == "suspend dashboard" and e["user"] == "system"]
+    assert suspended == ["Fake: database changed", "Fake: connection or trading mode changed"]
+    assert any(e["action"] == "publish dashboard" and e["status"] == 409 for e in events)
+    assert "Atlas" not in str(events) and "<b>test</b>" not in str(events)
+    assert headers["X-Dashboard-Preview"] not in str(events)
+
+
+def test_calendar_returns():
+  now = 1709251200  # March 1, 2024 UTC
+  history = [
+    {"close_timestamp": (now - days * 86400) * 1000, "close_profit_abs": pnl}
+    for days, pnl in [(2, 10), (1, -5), (0, 21)]
+  ]
+  data = dashboard.performance(history, 100, now * 1000, set(dashboard.DEFAULT))
+  assert data["months"] == {"2024-02": 5, "2024-03": 20}
+  assert data["years"] == {"2024": 26}
+  assert data["daily"][1]["day"] == "2024-02-29"
+  assert data["ranges"]["30"]["cards"]["return"] == 26
+  assert data["ranges"]["0"]["risk"]["deepest"] == -4.545
+  assert data["ranges"]["0"]["risk"]["recovery"] == 172800
+
+
+def test_dashboard_ranges():
+  now = 1709251200000
+  history = [
+    {
+      "close_timestamp": now - days * dashboard.DAY - offset,
+      "open_timestamp": now - days * dashboard.DAY - offset - 3600000,
+      "close_profit_abs": pnl,
+      "is_short": short,
+    }
+    for days, offset, pnl, short in [(40, 0, 100, False), (3, 500, -30, True), (3, 100, 20, False), (1, 0, 4, False)]
+  ]
+  data = dashboard.performance(history, 100, now, {"trading", "risk", "direction", "drawdown", "compare"})
+  assert "daily" not in data and "months" not in data and "recent" not in data
+  week = data["ranges"]["7"]
+  assert "cards" not in week and "equity" not in week
+  assert week["risk"]["deepest"] == -5
+  assert week["compare"]["return"] == -3
+  assert week["trading"]["hours"] == 1
+  assert week["trading"]["expectancy"] == -1
+  assert week["direction"] == {}
+  assert data["ranges"]["365"]["direction"]["Long"]["return"] == 124
+  assert week["drawdown"] == [0, -5, -3, -3]
+  assert data["ranges"]["365"]["compare"]["return"] == 94
+
+
+def test_daily_permissions_and_delay(monkeypatch):
+  now = 1709251200 + 3600
+  monkeypatch.setattr(dashboard.time, "time", lambda: now)
+  history = [
+    {"close_timestamp": (now - i * 60) * 1000, "open_timestamp": (now - i * 60 - 3600) * 1000, "close_profit_abs": 1}
+    for i in range(1, 5)
+  ]
+  data = {"A": (now, True, True, 100, history)}
+  settings = {"title": "Demo", "bots": [{"name": "Alias", "bot": "A", "description": ""}], "sections": ["calendar"]}
+
+  def day(**options):
+    return dashboard.dashboard_view(data, settings | options)["bots"][0]["daily"][0]
+
+  assert day()["pct"] == 4
+  assert set(day()) == {"day", "pct", "trades"}
+  assert day(daily_hours=True)["hours"] == 1
+  assert "wins" not in day(daily_hours=True)
+  assert day(daily_outcomes=True)["wins"] == 4
+  assert "hours" not in day(daily_outcomes=True)
+  sparse = day(daily_hours=True, daily_outcomes=True, delay_minutes=3)
+  assert sparse["trades"] == 2 and "hours" not in sparse and "wins" not in sparse
+
+
+def test_limiter_bounds(monkeypatch):
+  from nfiforge import auth
+
+  clock = [100]
+  monkeypatch.setattr(auth.time, "monotonic", lambda: clock[0])
+  limit = auth.RateLimit(limit=2, window=10, capacity=2)
+  for who in ("a", "b", "a", "c"):
+    limit.fail(who)
+  assert len(limit.fails) == 2 and limit.blocked("c") and limit.blocked("a") == 10
+  clock[0] += 11
+  assert not limit.blocked("d") and not limit.fails
+
+
+async def test_publication_guard(tmp_path, monkeypatch):
+  import threading
+
+  from nfiforge.app import create_app
+  from nfiforge.store import Store
+
+  db = Store(tmp_path)
+  legacy = {"enabled": True, "title": "Demo", "bots": [{"bot": "Fake", "name": "Public", "description": ""}]}
+  db.save_dashboard(legacy)
+  cfg = _cfg("http://127.0.0.1:18080", tmp_path)
+  app = create_app(cfg)
+  assert not db.dashboard()["enabled"]
+  bot = app.state.bots["Fake"]
+  info = {"dry_run": True}
+  settings = legacy | {"sections": ["calendar"], "bindings": {"Fake": dashboard.identity(bot.bot, info)}}
+  db.save_dashboard(settings)
+  db.save_dashboard(settings | {"sections": ["compare"]})
+  create_app(cfg)
+  assert db.dashboard()["suspended"] and not db.dashboard()["enabled"]
+  db.save_dashboard(settings)
+  replacement = create_app(_cfg("http://127.0.0.1:18081", tmp_path))
+  replacement.state.bots["Fake"]._set("config", info)
+  assert not db.dashboard()["enabled"]
+
+  db.save_dashboard(settings)
+  app = create_app(cfg)
+  bot = app.state.bots["Fake"]
+  bot._set("config", info)
+  bot._set("trades", {})
+  started, finish = threading.Event(), threading.Event()
+  calls = []
+  original = dashboard.dashboard_view
+
+  def pause(*args):
+    calls.append(threading.get_ident())
+    started.set()
+    assert finish.wait(5)
+    return original(*args)
+
+  monkeypatch.setattr(dashboard, "dashboard_view", pause)
+  async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+    requests = asyncio.gather(*(client.get("/api/live") for _ in range(3)))
+    try:
+      assert await asyncio.to_thread(started.wait, 3)
+      assert (await client.get("/api/health")).status_code == 200
+      bot._set("config", {"dry_run": False})
+    finally:
+      finish.set()
+    assert all(r.status_code == 404 for r in await requests)
+    assert len(calls) == 1 and calls[0] != threading.get_ident()
+    assert not db.dashboard()["enabled"]
+    for _ in range(57):
+      assert (await client.get("/api/live")).status_code == 404
+    limited = await client.get("/api/live")
+    assert limited.status_code == 429 and int(limited.headers["retry-after"]) > 0
+
+
+async def test_live_expiry_and_recovery(tmp_path, monkeypatch):
+  from types import SimpleNamespace
+
+  from nfiforge import app as api
+  from nfiforge.store import Store
+
+  cfg = _cfg("http://127.0.0.1:18080", tmp_path)
+  info = {"dry_run": True}
+  Store(tmp_path).save_dashboard(
+    {
+      "title": "Example",
+      "enabled": True,
+      "sections": ["cards", "compare"],
+      "delay_minutes": 60,
+      "bots": [{"name": b.name, "bot": b.name, "description": ""} for b in cfg.bots],
+      "bindings": {b.name: dashboard.identity(b, info) for b in cfg.bots},
+    }
+  )
+  app = api.create_app(cfg)
+  now = 1709251200
+  clock = SimpleNamespace(time=lambda: now, monotonic=lambda: now)
+  monkeypatch.setattr(api, "time", clock)
+  monkeypatch.setattr(dashboard, "time", clock)
+  for bot in app.state.bots.values():
+    bot._set("config", info)
+    bot._set("balance", {"starting_capital": 100})
+    bot.state["updated"]["trades"] = now
+  original = dashboard.dashboard_view
+
+  def fail(*args):
+    raise ValueError("test snapshot failure")
+
+  async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+    other = app.state.bots["Other"]
+    other.state["updated"].pop("trades")
+    partial = (await client.get("/api/live")).json()["bots"]
+    assert "ranges" in partial[0] and "ranges" not in partial[1]
+    for bad in ({"close_timestamp": "invalid"}, {"close_timestamp": 1000, "close_profit_abs": "nan"}):
+      now += 60
+      other.state["updated"]["trades"] = now
+      other.history[1] = bad
+      healthy, failed = (await client.get("/api/live")).json()["bots"]
+      assert "ranges" in healthy and failed["unavailable"] and "ranges" not in failed
+    other.history.clear()
+    now += 60
+    for bot in app.state.bots.values():
+      bot.state["updated"]["trades"] = now
+    first = await client.get("/api/live")
+    assert first.status_code == 200 and first.json()["generated"] == now
+    assert all("ranges" in b for b in first.json()["bots"])
+    now += 60
+    monkeypatch.setattr(dashboard, "dashboard_view", fail)
+    fallback = await client.get("/api/live")
+    assert fallback.content == first.content and fallback.headers["x-live-stale"] == "1"
+    assert float(fallback.headers["x-live-time"]) == now
+    now += 120
+    assert (await client.get("/api/live")).status_code == 503
+    monkeypatch.setattr(dashboard, "dashboard_view", original)
+    now += 15
+    app.state.bots["Other"].state["updated"]["trades"] = now
+    recovered = await client.get("/api/live")
+    assert "x-live-stale" not in recovered.headers
+    old, fresh = recovered.json()["bots"]
+    assert "ranges" not in old and "recent" not in old and "ranges" in fresh
+    now += 60
+    app.state.bots["Fake"].state["updated"]["trades"] = now
+    assert all("ranges" in b for b in (await client.get("/api/live")).json()["bots"])

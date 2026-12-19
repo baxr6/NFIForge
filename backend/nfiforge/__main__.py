@@ -81,8 +81,10 @@ def main() -> None:
         f"NFIForge cannot listen on {host}:{config.port}: {e.strerror} (another program, or NFIForge already running?)"
       )
     socks.append(sock)
-  server = uvicorn.Server(uvicorn.Config(create_app(config), log_level=args.log_level))
+  server = uvicorn.Server(uvicorn.Config(create_app(config), log_level=args.log_level, workers=1))
   server.run(sockets=socks)
+  if not server.started:
+    sys.exit(1)
 
 
 if __name__ == "__main__":

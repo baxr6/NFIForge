@@ -12,3 +12,6 @@ frontend/dist/
 backend/nfiforge/web/
 .docs-build/
 site/
+
+frontend/test-results/
+frontend/playwright-report/
