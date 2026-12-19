@@ -5,7 +5,7 @@ Update an install with `./install.sh --update`.
 
 ## Unreleased
 
-- The **or one grind** exit buttons show each grind's own profit: its buy price against the live price, after fees, with leverage. Green when that grind is in profit.
+- The **or one grind** exit buttons show each grind's own profit: worked out like NFI's "Grind profit" (buy price against the live price, no fees, no leverage). Green when that grind is in profit.
 
 ## 1.3.7 (2026-12-17)
 

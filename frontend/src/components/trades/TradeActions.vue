@@ -30,7 +30,7 @@ const exitStep = ref<"form" | "check">("form")
 const grind = ref("")
 const grinds = computed(() => (isNfi.value ? openGrinds(shownTrade.value) : []))
 const picked = computed(() => grinds.value.find((held) => held.level === grind.value))
-// each grind's own profit vs its fill price, after fees, at the live price
+// each grind's profit at the live price, as NFI's grind exit message shows it
 const grindPct = (held: OpenGrind) => grindProfit(shownTrade.value, held, now.value ?? shownTrade.value.current_rate ?? 0)
 const amount = computed(() => Math.min(picked.value?.amount ?? Infinity, (shownTrade.value.amount ?? 0) * Math.min(part.value, 100) / 100))
 function pickGrind(level: string) {

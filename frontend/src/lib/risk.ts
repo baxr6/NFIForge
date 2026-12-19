@@ -77,14 +77,10 @@ export function openGrinds(trade: Trade): OpenGrind[] {
   return [...out.values()].filter((held) => held.amount > 0)
 }
 
-// one open grind's own profit at a price, after open and close fees, leveraged like freqtrade's profit %
+// one open grind's profit at a price, as NFI's "Grind profit": vs the grind's own buy price, no fees, no leverage
 export function grindProfit(trade: Trade, held: OpenGrind, price: number): number | null {
   if (!held.price || !price) return null
-  const feeOpen = trade.fee_open ?? 0, feeClose = trade.fee_close ?? feeOpen
-  const ratio = trade.is_short
-    ? (held.price * (1 - feeOpen) - price * (1 + feeClose)) / (held.price * (1 - feeOpen))
-    : (price * (1 - feeClose) - held.price * (1 + feeOpen)) / (held.price * (1 + feeOpen))
-  return ratio * (trade.leverage ?? 1) * 100
+  return ((trade.is_short ? -1 : 1) * (price - held.price) / held.price) * 100
 }
 
 // short form for a table cell: "g1×2 · g3 · bb"
