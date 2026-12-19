@@ -5,9 +5,9 @@ import DownloadButton from "@/components/DownloadButton.vue"
 import ProfitBoxes from "@/components/trades/ProfitBoxes.vue"
 import TradeActions from "@/components/trades/TradeActions.vue"
 import { money, pct, signed, tone } from "@/lib/format"
-import { nfiMode } from "@/lib/nfi"
+import { grindCondition, nfiMode } from "@/lib/nfi"
 import { ordersSheet } from "@/lib/tradeSheets"
-import { ladder } from "@/lib/risk"
+import { grindBuys, grindProfit, grindReason, ladder, type GrindReason } from "@/lib/risk"
 import { useTradeAccess } from "@/lib/tradeActions"
 import { closeTs, duration, excursion, exitGroup, filledOrders, isEntry, openTs, overlay, type Trade } from "@/lib/trades"
 import { useSettings } from "@/stores/settings"
@@ -62,6 +62,25 @@ const firstIn = computed(() => levels.value.find((level) => level.level === "fir
 const margin = computed(() => (inspected.value.is_open ? inspected.value.stake_amount : inspected.value.max_stake_amount) ?? 0)
 const mode = computed(() => (props.isNfi ? nfiMode(inspected.value.enter_tag) : null))
 const nfiData = computed(() => (props.customData ?? []).find((entry) => entry.trade_id === inspected.value.trade_id)?.custom_data ?? [])
+// nfi's grind buys with the condition that made each (from the bot's log), and the profit of those still held
+const systemVersion = computed(() => nfiData.value.find((entry: any) => entry.key === "system_version")?.value)
+const buys = computed(() => (props.isNfi ? grindBuys(inspected.value, systemVersion.value === "system_v4_1") : []))
+const reasons = ref<GrindReason[]>([])
+const tradeKey = computed(() => `${props.bot}|${inspected.value.trade_id}`)
+async function loadReasons() {
+  const key = tradeKey.value
+  const query = new URLSearchParams({ pair: inspected.value.pair, since: String(openTs(inspected.value) - 120) })
+  const response = await fetch(`/api/bots/${encodeURIComponent(props.bot)}/grind-reasons?${query}`).catch(() => null)
+  const rows = response?.ok ? await response.json() : []
+  if (key === tradeKey.value) reasons.value = rows
+}
+watch(tradeKey, () => { reasons.value = [] })
+watch(() => `${tradeKey.value}|${buys.value.length}`, () => { if (buys.value.length) loadReasons() }, { immediate: true })
+const grindRows = computed(() => buys.value.map((buy) => {
+  const reason = grindReason(buy, reasons.value)
+  const price = buy.order.safe_price ?? 0
+  return { ...buy, reason, why: grindCondition(reason, !!inspected.value.is_short), price, profit: buy.held ? grindProfit(inspected.value, { price }, inspected.value.current_rate ?? 0) : null }
+}).reverse())  // newest first
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleString("en-GB", { timeZone: utc.value ? "UTC" : undefined, hour12: false }) : "–")
 
 // other closed trades with the same entry tag: how that setup usually ends
@@ -124,6 +143,25 @@ const similar = computed(() => {
             <td class="text-right">{{ level.buys ? money(level.marginIn) : "" }}</td>
             <td class="text-right">{{ level.sells || "" }}</td>
             <td class="text-right">{{ level.sells ? money(level.marginOut) : "" }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="grindRows.length" class="panel p-3 overflow-auto max-h-96">
+      <div class="flex flex-wrap items-baseline gap-x-3 mb-2">
+        <span class="panel-title">Grind buys ({{ grindRows.length }})</span>
+        <span class="text-xs text-dim">reason = the NFI condition behind the buy, from the bot's log; – = not seen</span>
+      </div>
+      <table class="w-full text-xs num [&_td]:pr-3 [&_th]:pr-3">
+        <thead class="text-faint text-left"><tr><th class="font-normal pb-1">grind</th><th class="font-normal">reason</th><th class="font-normal text-right">coins</th><th class="font-normal text-right">price</th><th class="font-normal text-right">profit</th></tr></thead>
+        <tbody>
+          <tr v-for="(row, index) in grindRows" :key="row.order.order_id ?? index" class="border-t border-line" :title="when(row.order.order_filled_timestamp)">
+            <td class="py-1">{{ row.level }}</td>
+            <td>{{ row.reason || "–" }}<span v-if="row.why" class="text-dim"> · {{ row.why }}</span></td>
+            <td class="text-right">{{ +(row.order.filled ?? 0).toPrecision(6) }}</td>
+            <td class="text-right">{{ +row.price.toPrecision(5) }}</td>
+            <td class="text-right" :class="row.profit === null ? 'text-faint' : tone(row.profit)">{{ row.profit === null ? (row.held ? "–" : "sold") : pct(row.profit) }}</td>
           </tr>
         </tbody>
       </table>

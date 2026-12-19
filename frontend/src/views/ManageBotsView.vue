@@ -58,6 +58,7 @@ const PARTS = [
   ["excursions", "Trade highs / lows", "best and worst move of each closed trade"],
   ["logs", "Logs", "log lines, events and whitelist changes kept since NFIForge started"],
   ["radar", "Signal radar", "signals and guard history"],
+  ["grinds", "Grind reasons", "the NFI condition behind each grind buy, read from the bot's log"],
   ["loops", "Loop times", "the bot's loop time history on Server"],
 ] as const
 const resetting = ref<string | null>(null)

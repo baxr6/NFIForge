@@ -1054,6 +1054,12 @@ def create_app(config: AppConfig) -> FastAPI:
     }
     return {"rows": rows, "done": len(rows), "total": len(closed)}
 
+  # why nfi made each grind buy of a pair, from the bot's log: [[ts, level, reason]]
+  @app.get("/api/bots/{name}/grind-reasons")
+  async def bot_grind_reasons(name: str, pair: str, since: float = 0):
+    _bot(name)
+    return await asyncio.to_thread(db.grind_reasons, name, pair, since)
+
   # live price from the exchange (public ticker, no keys), for the trade forms
   @app.get("/api/bots/{name}/ticker")
   async def bot_ticker(name: str, pair: str):

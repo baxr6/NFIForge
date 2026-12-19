@@ -30,6 +30,6 @@ export async function tradeAction(bot: string, action: "enter" | "exit" | "cance
 export function addTags(isShort: boolean, isNfi: boolean): [string, string][] {
   const plain: [string, string][] = [["force_entry", "normal add"]]
   if (!isNfi) return plain
-  const grinds: [string, string][] = [1, 2, 3, 4, 5].map((level) => [`grind_${level}_entry`, `grind ${level}`])
-  return [...plain, ...grinds, ...(isShort ? [] : [["buyback_1_entry", "buyback"] as [string, string]]), ["rebuy_entry", "rebuy"]]
+  const grinds: [string, string][] = [1, 2, 3, 4, 5].map((level) => [`grind_${level}_entry`, `grind_${level}`])
+  return [...plain, ...grinds, ...(isShort ? [] : [["buyback_1_entry", "buyback_1"] as [string, string]]), ["rebuy_entry", "rebuy"]]
 }

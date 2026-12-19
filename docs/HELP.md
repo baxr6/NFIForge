@@ -158,7 +158,7 @@ Admins can move, resize and hide panels with the layout button; the layout is th
 trades come first and empty slots fold into one line.
 
 **Positions** lists every open trade of every bot, sortable by any column. Tap a trade for the **trade inspector**:
-chart, orders, grind ladder, best and worst move (MFE / MAE) and NFI custom data. With BTCGate on, each trade gets
+chart, orders, grind ladder, grind buys with the reason NFI made each, best and worst move (MFE / MAE) and NFI custom data. With BTCGate on, each trade gets
 [badges](#badges-on-positions). With trade actions on, **+ new entry** opens a trade and the inspector can add, exit,
 cancel, reload or delete.
 
@@ -334,6 +334,7 @@ NFIForge reads NFI's entry tags, order tags and custom data:
 | what | where it shows |
 |---|---|
 | trade mode (normal, pump, quick, rebuy, rapid, grind, top coins, scalp) | slot cards, Positions, Analytics |
+| why a grind was bought (NFI's entry condition, `g0` to `g27`) | the inspector's grind buys, read from the bot's log |
 | grind adds and partial exits | slot cards, the inspector's grind ladder (margin in and out per level) |
 | grind state | the inspector's NFI custom data |
 | exit types, grouped (`exit_long_rebuy_d_3_100` → `exit_long_rebuy`) | Analytics, Trade History |

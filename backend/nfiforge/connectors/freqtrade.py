@@ -10,6 +10,7 @@ import re
 import time
 from collections import deque
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -505,6 +506,9 @@ class BotConnector:
         if rows:
           last_ts = rows[-1][1]
           edge = {(entry[2], entry[4]) for entry in rows if entry[1] == last_ts}
+        reasons = [reason for entry in new if (reason := grind_reason(entry[4]))]
+        if reasons and self.store:
+          await asyncio.to_thread(self.store.add_grind_reasons, self.bot.name, reasons)
       except Exception as e:
         log.debug("%s: logs poll failed: %s", self.bot.name, e)
       await asyncio.sleep(3)
@@ -719,6 +723,21 @@ class BotConnector:
       self.notify(self.bot.name, msg_type, data)
     if msg_type == "whitelist":
       self._set("whitelist", {"whitelist": msg.get("data")})
+
+
+# nfi's log line for a grind buy: "Grinding entry (grind_1_entry) [time] [pair] | Rate: ... | Tag: g10"
+GRIND_ENTRY = re.compile(r"Grinding entry \((grind_\d+)_entry\) \[([^\]]+)\] \[([^\]]+)\] .*\| Tag: (\w+)\s*$", re.S)
+
+
+def grind_reason(msg: str) -> tuple[str, float, str, str] | None:
+  # (pair, when nfi decided, level, reason); no tag (nfi's v2 grinds) = None
+  if not (match := GRIND_ENTRY.match(msg)):
+    return None
+  try:
+    when = datetime.fromisoformat(match[2])
+  except ValueError:
+    return None
+  return match[3], (when if when.tzinfo else when.replace(tzinfo=UTC)).timestamp(), match[1], match[4]
 
 
 def _log_ts(timestamp: float) -> float:

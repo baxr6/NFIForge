@@ -58,6 +58,9 @@ class Store:
     # audit log: who changed what, from where (never a request body, so no passwords)
     "CREATE TABLE audit (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, user TEXT, ip TEXT, action TEXT, target TEXT,"
     " status INTEGER, count INTEGER DEFAULT 1)",
+    # why nfi made each grind buy (its "g10" entry condition): only ever in the bot's log, so kept as it's read
+    "CREATE TABLE grind_reasons (bot TEXT, pair TEXT, ts REAL, level TEXT, reason TEXT,"
+    " PRIMARY KEY (bot, pair, ts, level))",
   ]
   AUDIT_COLS = ("id", "ts", "user", "ip", "action", "target", "status", "count")
   SERVER_DAYS = 30
@@ -475,6 +478,25 @@ class Store:
     return {(trade_id, open_ms): (mfe, mae) for trade_id, open_ms, mfe, mae in rows}
 
   # ---------------------------------------------------------------------------
+  # GRIND REASONS: rows of (pair, when nfi decided, level, reason)
+  # ---------------------------------------------------------------------------
+  def add_grind_reasons(self, bot: str, rows: list[tuple[str, float, str, str]]) -> None:
+    connection = self._connect()
+    try:
+      connection.executemany(
+        "INSERT OR IGNORE INTO grind_reasons VALUES (?, ?, ?, ?, ?)", [(bot, *row) for row in rows]
+      )
+      connection.commit()
+    finally:
+      connection.close()
+
+  def grind_reasons(self, bot: str, pair: str, since: float) -> list[tuple[float, str, str]]:
+    return self._query(
+      "SELECT ts, level, reason FROM grind_reasons WHERE bot = ? AND pair = ? AND ts >= ? ORDER BY ts",
+      (bot, pair, since),
+    )
+
+  # ---------------------------------------------------------------------------
   # BOT DATA: what nfiforge keeps per bot, so a bot started on a fresh database can start clean here too. db_sig =
   # the bot's oldest closed trade (id, open ms), how a fresh database is spotted
   # ---------------------------------------------------------------------------
@@ -484,6 +506,7 @@ class Store:
     "excursions": ("excursions",),
     "radar": ("radar", "radar_logs"),
     "loops": ("loop_hist",),
+    "grinds": ("grind_reasons",),
   }
 
   def bot_data(self, bot: str) -> dict[str, int]:
@@ -497,11 +520,11 @@ class Store:
 
   def forget_gone(self, bots: set[str], now: float | None = None) -> dict[str, dict[str, int]]:
     newest: dict[str, float] = {}
-    for table in ("equity", "excursions", "radar", "radar_logs", "loop_hist"):
+    for table in ("equity", "excursions", "radar", "radar_logs", "loop_hist", "grind_reasons"):
       for bot, last in self._query(f"SELECT bot, MAX(ts) FROM {table} GROUP BY bot"):
         newest[bot] = max(newest.get(bot, 0.0), last or 0.0)
     old = (now or time.time()) - self.GONE_DAYS * 86400
-    parts = ["equity", "excursions", "radar", "loops"]
+    parts = ["equity", "excursions", "radar", "loops", "grinds"]
     return {bot: self.reset_bot(bot, parts) for bot, last in newest.items() if bot not in bots and last < old}
 
   # parts: keys of BOT_PARTS; the db_sig always goes, so the bot's database as it is now becomes the known one
