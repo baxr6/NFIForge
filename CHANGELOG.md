@@ -6,6 +6,8 @@ Update an install with `./install.sh --update`.
 ## Unreleased
 
 - The **or one grind** exit buttons show each grind's own profit: worked out like NFI's "Grind profit" (buy price against the live price, no fees, no leverage). Green when that grind is in profit.
+- **or one grind** now lists each level's coins the way NFI keeps them. A de-risk that sells only a level's oldest entries (NFI's default `oldest` mode) no longer hides the rest of that level, and `derisk_global` closes every level. Before, the button could sell too few coins and show the wrong buy price. Checked against NFI's own bookkeeping on 1,857 points in real trade histories. Rebuy and buyback 2 and 3 levels are listed too.
+- A picked grind sells exactly its coins. If NFI sells or adds to that grind between review and send, nothing is sent.
 
 ## 1.3.7 (2026-12-17)
 
