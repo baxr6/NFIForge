@@ -59,22 +59,38 @@ export function ladder(trade: Trade): Level[] {
   return [...out.values()]
 }
 
-// nfi grind levels still holding coins: entries since that level's last exit or derisk (nfi sells a level whole)
+// nfi grind levels still holding coins, kept the way nfi keeps them: orders in id order, each entry joins its level; an
+// exit or derisk tagged with entry ids ("grind_1_derisk 1029 1022") sells that many of the level's oldest entries (the
+// api has no order ids, nfi's all / oldest / keep_latest modes all sell the oldest), an untagged one sells the level,
+// derisk_global sells every level. system_v4_1 counts the first entry as grind 1
 export type OpenGrind = { level: string; amount: number; price: number }
-export function openGrinds(trade: Trade): OpenGrind[] {
-  const out = new Map<string, OpenGrind>()
-  for (const order of filledOrders(trade)) {
-    const tag = /^(grind_\d+|buyback_1)_(entry|exit|derisk)$/.exec(String(order.ft_order_tag ?? "").trim().split(/\s+/)[0])
-    if (!tag) continue
-    const level = tag[1] === "buyback_1" ? "buyback" : `grind ${tag[1].slice(6)}`
-    if (tag[2] !== "entry") { out.delete(level); continue }
-    const held = out.get(level) ?? { level, amount: 0, price: 0 }
-    const filled = order.filled ?? order.amount ?? 0
-    held.price = (held.price * held.amount + (order.safe_price ?? 0) * filled) / (held.amount + filled || 1)
-    held.amount += filled
-    out.set(level, held)
-  }
-  return [...out.values()].filter((held) => held.amount > 0)
+const LEVEL = /^(grind_\d+|buyback_\d+|rebuy)_(entry|exit|derisk)$/
+const levelName = (tag: string) => (tag === "rebuy" ? "rebuy" : tag === "buyback_1" ? "buyback" : tag.replace("_", " "))
+export function openGrinds(trade: Trade, firstIsGrind = false): OpenGrind[] {
+  const held = new Map<string, Order[]>()
+  // freqtrade's filled orders: closed, or cancelled after a part fill
+  const orders = ((trade.orders ?? []) as Order[]).filter((order) => !order.is_open && (order.filled ?? 0) > 0)
+  orders.forEach((order, index) => {
+    const tag = String(order.ft_order_tag ?? "")
+    if (isEntry(trade, order)) {
+      const level = index === 0 ? (firstIsGrind ? "grind_1" : "") : LEVEL.exec(tag)?.[2] === "entry" ? LEVEL.exec(tag)![1] : ""
+      if (level) held.set(level, [...(held.get(level) ?? []), order])
+      return
+    }
+    const [first, ...ids] = tag.split(" ")
+    if (first === "derisk_global") { held.clear(); return }
+    const match = LEVEL.exec(first)
+    if (!match || match[2] === "entry") return
+    const sold = ids.length && ids.every((id) => /^[1-9]\d*$/.test(id)) ? ids.length : Infinity
+    held.set(match[1], (held.get(match[1]) ?? []).slice(sold))
+  })
+  return [...held.entries()]
+    .filter(([, entries]) => entries.length)
+    .map(([level, entries]) => {
+      const amount = entries.reduce((sum, order) => sum + (order.filled ?? 0), 0)
+      const cost = entries.reduce((sum, order) => sum + (order.filled ?? 0) * (order.safe_price ?? 0), 0)
+      return { level: levelName(level), amount, price: cost / amount }
+    })
 }
 
 // one open grind's profit at a price, as NFI's "Grind profit": vs the grind's own buy price, no fees, no leverage

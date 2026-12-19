@@ -28,11 +28,14 @@ const now = ref<number | null>(null)  // live exchange price, from the price box
 const exitStep = ref<"form" | "check">("form")
 // or one open grind level's coins, picked from the list (part then shows its share)
 const grind = ref("")
-const grinds = computed(() => (isNfi.value ? openGrinds(shownTrade.value) : []))
+// nfi system_v4_1 trades count their first entry as grind 1 (trade custom data)
+const systemVersion = computed(() => (live.bots[props.bot]?.custom_data ?? []).find((entry: any) => entry.trade_id === shownTrade.value.trade_id)?.custom_data?.find((item: any) => item.key === "system_version")?.value)
+const grinds = computed(() => (isNfi.value ? openGrinds(shownTrade.value, systemVersion.value === "system_v4_1") : []))
 const picked = computed(() => grinds.value.find((held) => held.level === grind.value))
 // each grind's profit at the live price, as NFI's grind exit message shows it
 const grindPct = (held: OpenGrind) => grindProfit(shownTrade.value, held, now.value ?? shownTrade.value.current_rate ?? 0)
-const amount = computed(() => Math.min(picked.value?.amount ?? Infinity, (shownTrade.value.amount ?? 0) * Math.min(part.value, 100) / 100))
+// a picked grind sells exactly its coins, as nfi would; part only shows its share
+const amount = computed(() => Math.min(picked.value?.amount ?? Infinity, picked.value ? Infinity : (shownTrade.value.amount ?? 0) * Math.min(part.value, 100) / 100, shownTrade.value.amount ?? 0))
 function pickGrind(level: string) {
   const held = grinds.value.find((open) => open.level === level)
   if (!held || grind.value === level) { grind.value = ""; part.value = 100; return }
@@ -58,7 +61,13 @@ const exitWarn = computed(() => (picked.value
   : part.value < 100 && grindOpen.value
   ? "NFI won't count this as a grind exit: an open grind level may still be sold again later at its own target."
   : ""))
+// the grind as reviewed: if nfi sells or adds to it before send, stop instead of selling something else
+const reviewed = ref<{ level: string; amount: number } | null>(null)
+function review() { exitStep.value = "check"; reviewed.value = picked.value ? { level: picked.value.level, amount: picked.value.amount } : null }
 async function sendExit(confirm: string) {
+  if (grind.value && (!picked.value || !reviewed.value || picked.value.amount !== reviewed.value.amount)) {
+    return { ok: false, error: `${grind.value} changed since review (NFI sold or added to it). Nothing sent: cancel and review again.` }
+  }
   const body = { tradeid: shownTrade.value.trade_id, confirm, amount: picked.value || part.value < 100 ? amount.value : null, ordertype: ordertype.value || null, price: price.value || null }
   const result = await tradeAction(props.bot, "exit", body)
   if (result.ok) done(`exit sent for ${shownTrade.value.pair}`)
@@ -105,7 +114,7 @@ const inp = "mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 tex
         </div>
         <div v-if="grinds.length" class="flex flex-wrap items-center gap-2">
           <span class="text-dim">or one grind</span>
-          <button v-for="held in grinds" :key="held.level" :class="[btn, grind === held.level ? 'border-brand-b text-ink' : 'border-line text-dim hover:text-ink']" @click="pickGrind(held.level)">{{ held.level }} · {{ +held.amount.toPrecision(4) }} {{ coin }} @ {{ +held.price.toPrecision(5) }}<template v-if="grindPct(held) !== null"> · <span :class="grindPct(held)! >= 0 ? 'text-up' : 'text-down'">{{ grindPct(held)! >= 0 ? "+" : "" }}{{ grindPct(held)!.toFixed(1) }}%</span></template></button>
+          <button v-for="held in grinds" :key="held.level" :class="[btn, grind === held.level ? 'border-brand-b text-ink' : 'border-line text-dim hover:text-ink']" @click="pickGrind(held.level)">{{ held.level }} · {{ +held.amount.toPrecision(4) }} {{ coin }} @ {{ +held.price.toPrecision(5) }}<template v-if="grindPct(held) !== null"> · <span :class="grindPct(held)! >= 0 ? 'text-up' : 'text-down'">{{ grindPct(held)! >= 0 ? "+" : "" }}{{ grindPct(held)!.toFixed(2) }}%</span></template></button>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="text-dim">Order type
@@ -113,7 +122,7 @@ const inp = "mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 tex
           <PriceBox v-model="price" v-model:now="now" :bot="bot" :pair="shownTrade.pair" :buying="!!shownTrade.is_short" />
         </div>
         <div class="flex gap-2">
-          <button class="px-3 py-1 rounded-md bg-brand-b/20 border border-brand-b/50 text-ink disabled:opacity-40" :disabled="!(part > 0)" @click="exitStep = 'check'">review</button>
+          <button class="px-3 py-1 rounded-md bg-brand-b/20 border border-brand-b/50 text-ink disabled:opacity-40" :disabled="!(part > 0)" @click="review">review</button>
           <button class="px-3 py-1 text-dim hover:text-ink" @click="pick = ''">cancel</button>
         </div>
       </div>

@@ -266,6 +266,8 @@ Things to know:
   Each grind also shows its profit the way NFI's "Grinding exit" message does: its buy price against the live price,
   no fees, no leverage. Freqtrade still books a part exit against the trade's average entry, so its own exit message
   shows the trade's profit %, and NFI sends no "Grinding exit" message for a manual exit.
+  The coins listed per grind follow NFI's own bookkeeping: an NFI exit or de-risk tagged with entry ids sells that many
+  of the level's oldest entries, the rest stay in the level. If the grind changes between review and send, nothing is sent.
 
 ## Alerts and notifications
 
