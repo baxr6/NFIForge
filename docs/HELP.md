@@ -263,6 +263,8 @@ Things to know:
 - On NFI bots, an add can be given a grind level, so NFI counts it in that level and sells it at that level's target.
   An exit can sell one open grind level's coins (**or one grind**, listed with amount and buy price). Freqtrade tags
   every manual exit `force_exit`, so NFI still sees that level open and may sell it again at its own target.
+  Each grind also shows its own profit: its buy price against the live price, after fees, with leverage. Freqtrade
+  still books a part exit against the trade's average entry, so the trade's profit % is what lands in the history.
 
 ## Alerts and notifications
 
