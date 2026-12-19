@@ -1103,6 +1103,8 @@ def test_removed_bots_data_goes(tmp_path):
   for bot, days_ago in (("Live", 0), ("Old", 40), ("Typo", 5)):
     db.add_equity(bot, 1000, 0, timestamp=now - days_ago * 86400)
     db.add_note(bot, "alert", "bad", "api", f"{bot}: down")
-  assert db.forget_gone({"Live"}, now=now) == {"Old": {"equity": 1, "excursions": 0, "radar": 0, "loops": 0}}
+  assert db.forget_gone({"Live"}, now=now) == {
+    "Old": {"equity": 1, "excursions": 0, "radar": 0, "loops": 0, "grinds": 0}
+  }
   assert [db.bot_data(bot)["equity"] for bot in ("Live", "Old", "Typo")] == [1, 0, 1]
   assert db.bot_data("Old")["notes"] == 1  # notes age out on their own

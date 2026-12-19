@@ -32,10 +32,10 @@ function levelOf(order: Order, entry: boolean, first: boolean): string {
   // nfi exit tags carry extra numbers after the tag ("grind_2_exit 53")
   const tag = String(order.ft_order_tag ?? "").trim().split(/\s+/)[0]
   const grind = /^grind_(\d+)_(entry|exit)$/.exec(tag)
-  if (grind) return `grind ${grind[1]}`
+  if (grind) return `grind_${grind[1]}`
   const derisk = /^derisk_level_(\d+)$/.exec(tag)
   if (derisk) return `derisk ${derisk[1]}`
-  if (tag === "buyback_1_entry" || tag === "buyback_1_exit") return "buyback"
+  if (tag === "buyback_1_entry" || tag === "buyback_1_exit") return "buyback_1"
   if (tag === "rebuy_entry") return "rebuy"
   if (tag === "force_entry") return "manual add"
   if (tag === "force_exit") return "manual exit"
@@ -59,51 +59,67 @@ export function ladder(trade: Trade): Level[] {
   return [...out.values()]
 }
 
-// nfi grind levels still holding coins, kept the way nfi keeps them: orders in id order, each entry joins its level; an
-// exit or derisk tagged with entry ids ("grind_1_derisk 1029 1022") sells that many of the level's oldest entries (the
-// api has no order ids, nfi's all / oldest / keep_latest modes all sell the oldest), an untagged one sells the level,
-// derisk_global sells every level. system_v4_1 counts the first entry as grind 1
+// nfi's grind buys, and which still hold coins, kept the way nfi keeps them: orders in id order, each entry joins its
+// level; an exit or derisk tagged with entry ids ("grind_1_derisk 1029 1022") sells that many of the level's oldest
+// entries (the api has no order ids, nfi's all / oldest / keep_latest modes all sell the oldest), an untagged one sells
+// the level, derisk_global sells every level. system_v4_1 counts the first entry as grind_1
+export type GrindBuy = { level: string; order: Order; held: boolean }
 export type OpenGrind = { level: string; amount: number; price: number }
 const LEVEL = /^(grind_\d+|buyback_\d+|rebuy)_(entry|exit|derisk)$/
-const levelName = (tag: string) => (tag === "rebuy" ? "rebuy" : tag === "buyback_1" ? "buyback" : tag.replace("_", " "))
-export function openGrinds(trade: Trade, firstIsGrind = false): OpenGrind[] {
-  const held = new Map<string, Order[]>()
+export function grindBuys(trade: Trade, firstIsGrind = false): GrindBuy[] {
+  const buys: GrindBuy[] = []
   // freqtrade's filled orders: closed, or cancelled after a part fill
   const orders = ((trade.orders ?? []) as Order[]).filter((order) => !order.is_open && (order.filled ?? 0) > 0)
   orders.forEach((order, index) => {
     const tag = String(order.ft_order_tag ?? "")
     if (isEntry(trade, order)) {
       const level = index === 0 ? (firstIsGrind ? "grind_1" : "") : LEVEL.exec(tag)?.[2] === "entry" ? LEVEL.exec(tag)![1] : ""
-      if (level) held.set(level, [...(held.get(level) ?? []), order])
+      if (level) buys.push({ level, order, held: true })
       return
     }
     const [first, ...ids] = tag.split(" ")
-    if (first === "derisk_global") { held.clear(); return }
     const match = LEVEL.exec(first)
-    if (!match || match[2] === "entry") return
-    const sold = ids.length && ids.every((id) => /^[1-9]\d*$/.test(id)) ? ids.length : Infinity
-    held.set(match[1], (held.get(match[1]) ?? []).slice(sold))
+    if (first !== "derisk_global" && (!match || match[2] === "entry")) return
+    const open = buys.filter((buy) => buy.held && (!match || buy.level === match[1]))
+    const sold = match && ids.length && ids.every((id) => /^[1-9]\d*$/.test(id)) ? ids.length : Infinity
+    open.slice(0, sold).forEach((buy) => { buy.held = false })
   })
-  return [...held.entries()]
-    .filter(([, entries]) => entries.length)
-    .map(([level, entries]) => {
-      const amount = entries.reduce((sum, order) => sum + (order.filled ?? 0), 0)
-      const cost = entries.reduce((sum, order) => sum + (order.filled ?? 0) * (order.safe_price ?? 0), 0)
-      return { level: levelName(level), amount, price: cost / amount }
-    })
+  // a closed trade holds nothing (its closing exit isn't a grind's)
+  if (trade.is_open === false) buys.forEach((buy) => { buy.held = false })
+  return buys
+}
+
+// the levels still holding coins: amount and average buy price
+export function openGrinds(trade: Trade, firstIsGrind = false): OpenGrind[] {
+  const out = new Map<string, { amount: number; cost: number }>()
+  for (const { level, order, held } of grindBuys(trade, firstIsGrind)) {
+    if (!held) continue
+    const sum = out.get(level) ?? { amount: 0, cost: 0 }
+    sum.amount += order.filled ?? 0
+    sum.cost += (order.filled ?? 0) * (order.safe_price ?? 0)
+    out.set(level, sum)
+  }
+  return [...out].map(([level, { amount, cost }]) => ({ level, amount, price: cost / amount }))
+}
+
+// why nfi made a grind buy: the last reason it logged for that level in the 2 minutes before the order (the log line
+// comes just before it); rows = /grind-reasons, oldest first
+export type GrindReason = [ts: number, level: string, reason: string]
+export function grindReason(buy: GrindBuy, rows: GrindReason[]): string {
+  const placed = (buy.order.order_timestamp ?? 0) / 1000
+  return rows.filter(([ts, level]) => level === buy.level && ts <= placed + 5 && ts > placed - 120).at(-1)?.[2] ?? ""
 }
 
 // one open grind's profit at a price, as NFI's "Grind profit": vs the grind's own buy price, no fees, no leverage
-export function grindProfit(trade: Trade, held: OpenGrind, price: number): number | null {
+export function grindProfit(trade: Trade, held: { price: number }, price: number): number | null {
   if (!held.price || !price) return null
   return ((trade.is_short ? -1 : 1) * (price - held.price) / held.price) * 100
 }
 
-// short form for a table cell: "g1×2 · g3 · bb"
-const SHORT: Record<string, string> = { buyback: "bb", rebuy: "rebuy", "manual add": "man", add: "add" }
+// short form for a table cell: "grind_1×2 · grind_3"
 export function ladderShort(trade: Trade): string {
   return ladder(trade)
     .filter((level) => level.buys && level.level !== "first entry")
-    .map((level) => `${level.level.startsWith("grind ") ? `g${level.level.slice(6)}` : SHORT[level.level] ?? level.level}${level.buys > 1 ? `×${level.buys}` : ""}`)
+    .map((level) => `${level.level}${level.buys > 1 ? `×${level.buys}` : ""}`)
     .join(" · ")
 }

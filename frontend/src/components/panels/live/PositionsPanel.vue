@@ -141,7 +141,7 @@ const pickedLive = computed(() => (picked.value ? rows.value.find((row) => row._
             <!-- green above the average for a long, below it for a short -->
             <td class="px-3 py-2" :class="tone(trade.profit_ratio)">{{ price(trade.current_rate) }}</td>
             <td class="px-3 py-2" :class="trade._heavy ? 'text-warn' : ''" :title="trade._heavy ? 'more than twice an even share of the account' : undefined">{{ money(trade.stake_amount) }}</td>
-            <td class="px-3 py-2 whitespace-nowrap">{{ trade._adds || "" }}<span v-if="trade._ladder" class="text-dim text-xs"> {{ trade._ladder }}</span></td>
+            <td class="px-3 py-2">{{ trade._adds || "" }}<span v-if="trade._ladder" class="text-dim text-xs"> {{ trade._ladder }}</span></td>
             <td class="px-3 py-2" :class="tone(trade._total)">{{ signed(trade._total) }}</td>
             <td class="px-3 py-2" :class="tone(trade._totalPct)">{{ pct(trade._totalPct) }}</td>
             <td class="px-3 py-2" :class="tone(trade.profit_abs)">{{ signed(trade.profit_abs) }}</td>

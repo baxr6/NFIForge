@@ -433,3 +433,43 @@ async def test_no_api_docs_and_frame_headers(fake):
       assert response.headers["content-security-policy"] == "frame-ancestors 'none'"
       assert response.headers["x-content-type-options"] == "nosniff"
     assert (await client.get("/api/bots")).status_code == 401
+
+
+async def test_grind_reasons_are_kept_from_the_log(tmp_path, monkeypatch):
+  from nfiforge.config import PollIntervals
+  from nfiforge.connectors import freqtrade
+  from nfiforge.store import Store
+
+  def line(level, pair, end):
+    head = f"Grinding entry ({level}_entry) [2026-12-19 17:26:23.330697+00:00] [{pair}]"
+    return f"{head} | Rate: 0.00986 | Profit: -6.13%{end}"
+
+  messages = [
+    line("grind_1", "WOO/USDT:USDT", " | Tag: g0"),
+    line("grind_4", "WOO/USDT:USDT", " | Tag: g4_fb1"),
+    line("grind_2", "WOO/USDT:USDT", " | Tag: "),  # nfi bought without naming a condition
+    line("grind_3", "WOO/USDT:USDT", ""),  # nfi's v2 grinds
+    line("grind_1", "ETH/USDT:USDT", " | Tag: g10"),
+    "Grinding exit (grind_1_exit) [2026-12-19 17:30:00+00:00] [WOO/USDT:USDT] | Rate: 1",
+  ]
+  db = Store(tmp_path)
+  for _ in range(2):  # a restart reads the bot's buffer again: no doubles
+    connector = freqtrade.BotConnector(_cfg("http://127.0.0.1:1").bots[0], PollIntervals(), lambda _: None, store=db)
+
+    async def get(path, **params):
+      return {"logs": [["", 1_791_162_000_000 + n, "x", "INFO", msg] for n, msg in enumerate(messages)]}
+
+    async def sleep(_seconds, connector=connector):
+      connector._stopping = True
+
+    monkeypatch.setattr(connector.client, "get", get)
+    monkeypatch.setattr(freqtrade.asyncio, "sleep", sleep)
+    await connector._logs_loop()
+  bot = connector.bot.name
+  rows = db.grind_reasons(bot, "WOO/USDT:USDT", 0)
+  assert [(round(ts, 2), level, reason) for ts, level, reason in rows] == [
+    (1797701183.33, "grind_1", "g0"),
+    (1797701183.33, "grind_4", "g4_fb1"),
+  ]
+  assert db.grind_reasons(bot, "WOO/USDT:USDT", 1797701184) == []
+  assert db.bot_data(bot)["grinds"] == 3 and db.reset_bot(bot, ["grinds"]) == {"grinds": 3}
