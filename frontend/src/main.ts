@@ -1,11 +1,11 @@
 import { createApp } from "vue"
-import { createPinia } from "pinia"
 import "@fontsource/ibm-plex-sans/400.css"
 import "@fontsource/ibm-plex-sans/600.css"
-import "@fontsource/ibm-plex-mono/400.css"
-import "@fontsource/ibm-plex-mono/600.css"
 import "./styles/theme.css"
-import App from "./App.vue"
-import { router } from "./router"
 
-createApp(App).use(createPinia()).use(router).mount("#app")
+// Public visitors need neither the private stores and router nor the trading charts.
+if (/^\/live\/?$/.test(location.pathname)) {
+  import("./views/LiveView.vue").then(({ default: LiveView }) => createApp(LiveView).mount("#app"))
+} else {
+  import("./private")
+}

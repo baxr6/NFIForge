@@ -434,6 +434,9 @@ class BotConnector:
         offset += len(rows)
         if len(rows) < 500:
           break
+      if self.store:
+        fresh = await asyncio.to_thread(self._check_db, trades)
+        self._set("fresh_db", fresh)
       self.history = trades
     else:
       page = await self.client.get("/trades", limit=50)
@@ -443,13 +446,11 @@ class BotConnector:
     recent = (time.time() - 2 * 86400) * 1000
     latest = [trade for i, trade in enumerate(by_close) if i < 200 or (trade.get("close_timestamp") or 0) >= recent]
     self._set("trades", {"trades": latest, "total": len(self.history)})
-    if full and self.store:
-      await asyncio.to_thread(self._check_db)
 
   # after each full read: compare the oldest closed trade with the one remembered (see fresh_db)
-  def _check_db(self) -> None:
+  def _check_db(self, trades: dict) -> bool:
     closed = {
-      trade["trade_id"]: trade.get("open_timestamp") or 0 for trade in self.history.values() if not trade.get("is_open")
+      trade["trade_id"]: trade.get("open_timestamp") or 0 for trade in trades.values() if not trade.get("is_open")
     }
     signature = self.store.db_sig(self.bot.name)
     fresh = fresh_db(signature, closed)
@@ -457,8 +458,7 @@ class BotConnector:
       oldest = min(closed)
       if signature != (oldest, closed[oldest]):
         self.store.set_db_sig(self.bot.name, (oldest, closed[oldest]))
-    if fresh != self.state["fresh_db"]:
-      self._set("fresh_db", fresh)
+    return fresh
 
   # the log lines, whitelist changes and events kept since nfiforge started (Manage Bots reset)
   def clear_logs(self) -> None:
