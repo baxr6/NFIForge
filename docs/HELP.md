@@ -79,6 +79,26 @@ once when made (only a hash is kept), can expire, and can be revoked at once; th
 opened. NFIForge has to be reachable for the people you send it to (a reverse proxy or tunnel); it opens nothing by
 itself.
 
+**Public dashboard** (admins, off by default): one page at `/live` with the results of the bots you pick: profit
+calendar, growth and drawdown charts, trade statistics and a bot comparison. A share link only opens for people who
+have the link; `/live` opens for anyone who can reach NFIForge's address. It shows percentages, counts and times, never
+balances, amounts, prices, coins or open trades.
+
+1. Put this in `config.yaml` and restart NFIForge:
+
+    ```yaml
+    dashboard:
+      enabled: true
+    ```
+
+2. In Settings → Public dashboard, enter a page title, add each bot with its **+** button and give it a public name.
+3. Choose the sections to show. A delay of up to 24 hours makes it harder to follow your trades as they close.
+4. Press **Preview privately**, check what visitors will see, then **Publish publicly**.
+
+**Unpublish** takes the page down at once. NFIForge also takes it down by itself when a bot's address, username, exchange
+or trading mode changes or its data is reset, and Settings says why. To put it on the internet, use a separate address
+that serves only this page: [SHARING.md](SHARING.md) has the steps.
+
 - **Add a user:** Settings → Users, or `nfiforge user add NAME --role viewer`. With Docker, run it inside the container
   or use `./install.sh --add-user`.
 - **Change your password or sign out every device:** Settings → Account.
@@ -112,7 +132,7 @@ Each bot has these settings in Manage Bots → edit (or in `config.yaml`):
 | Signal radar (`radar`) | the Signal Radar page for this bot |
 | Name, address and login | how NFIForge reaches the bot |
 | Docker container (`container`, optional) | shown on the Bot card, so you know what to `docker restart` |
-| Starting balance (`starting_balance`, optional) | what you first put in, in the stake currency: the public dashboard and share links work percentages out from it. Empty = freqtrade's figure, which is wrong once money is moved in or out |
+| Starting balance (`starting_balance`, optional) | what you first put in, in the stake currency: the public dashboard and share links work percentages out from it. Empty = freqtrade's figure, which is wrong once money is moved in or out. Don't set `available_capital` in the bot's own config for this: it changes how much the bot trades with |
 
 ## Phones
 
@@ -309,6 +329,8 @@ them.
 | Account | your password; sign out every device |
 | Phone alerts | push on this device, test message |
 | Users | add, remove and change role (admins) |
+| Public dashboard | choose, preview and publish the bots shown at `/live` (admins, with `dashboard.enabled`) |
+| Share links | make and revoke links (admins) |
 | General | local time zone, when the trading day starts, and ISO 4217 display currency for USDT equity and P&L |
 | Alerts | the alert levels above, keep trade events, desktop pop-ups |
 | Gauges | which risk / BTC RSI gauges Trading shows and which bot gauges Bot Health shows; warn / danger levels for all (the Server page always shows the machine's) |
@@ -326,6 +348,7 @@ Some settings live only in `config.yaml` and need a restart:
 | `local_via_docker` | `true` in docker bridge mode with the port on `127.0.0.1` only: docker's gateway address counts as this machine for `bot_editing: local` (install.sh sets it) |
 | `update_check` | `false` hides the "new version" note |
 | `btcgate` | `enabled`, `memory_mb` |
+| `dashboard` | `enabled`: the public dashboard at `/live` |
 | `bots` | bots defined in the file |
 
 ## NFI extras
@@ -490,6 +513,9 @@ NFIForge first.
 |---|---|
 | Can't open the dashboard from a phone | `host` only allows this computer by default. Re-run the installer, or add the Tailscale address to `host` and restart |
 | A bot shows as down | the bot's `api_server` is on, the address is reachable from NFIForge (Docker: same network), and the login is right. Bot Health shows the error |
+| The public dashboard says "Trade history or starting equity unavailable", or a share link has no profit % | the bot has no usable starting balance, usually because money was moved in or out. Set its **Starting balance** in Manage Bots, or `starting_balance:` under the bot in `config.yaml` and restart |
+| Public dashboard missing from Settings | `dashboard.enabled` is false, NFIForge wasn't restarted, or you're not an admin |
+| `/live` says "Dashboard unavailable" | nothing is published, or NFIForge took it down: Settings → Public dashboard says why |
 | Trade action buttons missing | both switches must be on: `write_actions: true` and the bot's `trading` switch, and you must be an admin |
 | Adding a bot is greyed out | you're not on the server machine; see `bot_editing` |
 | No push on the phone | the page must be on https (Tailscale serve); on iPhone it must be opened from the home screen; then Settings → Phone alerts → Send a test |
