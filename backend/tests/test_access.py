@@ -61,7 +61,9 @@ async def test_viewer_access(fake, tmp_path):
   _, url, _ = fake
   from nfiforge.app import create_app
 
-  app = create_app(_cfg(url, tmp_path))
+  cfg = _cfg(url, tmp_path)
+  cfg.dashboard.enabled = True
+  app = create_app(cfg)
   db = app.state.db
   transport = httpx.ASGITransport(app=app)
   async with (
@@ -76,6 +78,8 @@ async def test_viewer_access(fake, tmp_path):
     assert me["access"] == {"bots": None, "pages": None, "percent": False}  # as before: everything
     assert len((await viewer.get("/api/bots")).json()) == 2
 
+    assert (await viewer.get("/api/manage/live")).status_code == 403
+    assert (await viewer.delete("/api/manage/live")).status_code == 403
     # the admin limits the viewer to one bot and its logs; the viewer's next request follows it
     user_id = me["id"]
     response = await admin.put(f"/api/users/{user_id}", json={"access": {"bots": ["Fake"], "pages": ["logs"]}})

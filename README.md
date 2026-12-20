@@ -205,7 +205,13 @@ messages; the signing key is `vapid.pem` in the data folder.
 - Every change made through NFIForge (sign-ins, users, bots, settings, share links, trade actions) goes into an
   audit log admins can read in Settings, with who and from which address. Request bodies, and so passwords, are never
   recorded.
-- Share links are the only pages that open without an account. Their answer is built from percentages, counts and
+- Set `dashboard.enabled: true` in `config.yaml` and restart to enable the optional public dashboard.
+  **Settings → Public dashboard** lets an admin select bots, enter public names and descriptions, preview and
+  publish at `/live`. Anyone can see these results once enabled. Unpublish to stop serving them. The page refreshes
+  every 60 seconds from existing trade history. Use the [dedicated nginx configuration](deploy/live.conf.example)
+  and [deployment instructions](docs/SHARING.md#dedicated-public-hostname) for a public domain. Older publications
+  require a fresh preview. Daily outcomes and holding times are optional, and results can be delayed by up to 24 hours.
+- Share links also open without an account. Their answer is built from percentages, counts and
   times only (a test fails on any amount), the code is 256 random bits of which only a hash is stored, and each
   address gets 60 requests a minute.
 

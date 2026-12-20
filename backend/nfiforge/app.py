@@ -70,6 +70,9 @@ def docker_gateway(route: Path = Path("/proc/net/route")) -> str | None:
   return None
 
 
+NO_STORE = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+
+
 def create_app(config: AppConfig) -> FastAPI:
   def _orderflow(changes: dict) -> OrderflowConfig:
     # config.yaml's order flow options with the settings page's changes over them (it can't switch it on / off)
@@ -96,7 +99,12 @@ def create_app(config: AppConfig) -> FastAPI:
   added = [bot_config for bot_config in ui_bots.load() if bot_config.name not in from_config]
 
   def _connector(bot_config: BotConfig) -> BotConnector:
-    connector = BotConnector(bot_config, config.poll, hub.publish, db, notifier.trade_event, market)
+    def publish(event):
+      if live and event.get("type") == "state_diff" and ("config" in event["data"] or "fresh_db" in event["data"]):
+        live.check()
+      hub.publish(event)
+
+    connector = BotConnector(bot_config, config.poll, publish, db, notifier.trade_event, market)
     connector.state["trading"] = (
       config.write_actions and bot_config.trading
     )  # the browser shows trade buttons only when true
@@ -107,6 +115,13 @@ def create_app(config: AppConfig) -> FastAPI:
   bots: dict[str, BotConnector] = {
     bot_config.name: _connector(bot_config) for bot_config in [*config.bots, *added] if bot_config.enabled
   }
+  live = None
+  if config.dashboard.enabled:
+    from nfiforge.dashboard.routes import Publication
+    from nfiforge.dashboard.routes import router as dashboard_router
+
+    live = Publication(db, bots)
+
   gate = None
   if config.btcgate.enabled:  # off = not imported, no worker, no routes
     from nfiforge.btcgate.settings import ALERT_TYPES
@@ -175,6 +190,12 @@ def create_app(config: AppConfig) -> FastAPI:
 
   @asynccontextmanager
   async def lifespan(app: FastAPI):
+    with live.worker_lock(config.data_dir) if live else contextlib.nullcontext():
+      async with services():
+        yield
+
+  @asynccontextmanager
+  async def services():
     for bot, gone in (await asyncio.to_thread(db.forget_gone, set(bots))).items():
       log.info("removed bot %s: dropped its kept data %s", bot, gone)
     await host.start()
@@ -203,6 +224,8 @@ def create_app(config: AppConfig) -> FastAPI:
   )
   app.state.bots, app.state.hub, app.state.settings, app.state.db = bots, hub, store, db
   app.state.notifier = notifier
+  if live:
+    app.include_router(dashboard_router(live, NO_STORE))
 
   # ===========================================================================
   # ACCOUNTS: every api call needs a signed-in user (session cookie, HttpOnly, only its hash is stored).
@@ -210,7 +233,7 @@ def create_app(config: AppConfig) -> FastAPI:
   # one is made with `./install.sh --add-user` (no web setup screen anyone on the network could reach first)
   # ===========================================================================
   limiter = RateLimit()
-  PUBLIC = ("/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/pair")
+  PUBLIC = ("/api/live", "/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/pair")
   SHARED = "/api/share/"  # share links: no account, percent-only answer (share.py)
   ADMIN_PREFIXES = ("/api/manage/", "/api/users", "/api/trade/", "/api/update", "/api/audit")
 
@@ -233,6 +256,8 @@ def create_app(config: AppConfig) -> FastAPI:
     "PUT /api/manage/bots/{name}": "edit bot",
     "DELETE /api/manage/bots/{name}": "remove bot",
     "POST /api/manage/bots/{name}/reset": "clear bot data",
+    "POST /api/manage/live": "publish dashboard",
+    "DELETE /api/manage/live": "unpublish dashboard",
     "POST /api/manage/shares": "make share link",
     "DELETE /api/manage/shares/{share_id}": "revoke share link",
     "PUT /api/settings": "change settings",
@@ -291,6 +316,15 @@ def create_app(config: AppConfig) -> FastAPI:
     response = await call_next(request)
     for key, value in SECURITY_HEADERS.items():
       response.headers.setdefault(key, value)
+    if request.url.path in ("/live", "/live/"):
+      response.headers.update(
+        {
+          "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+          "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+          "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+          **NO_STORE,
+        }
+      )
     return response
 
   def _start_session(request: Request, response: Response, user: dict) -> None:
@@ -596,9 +630,12 @@ def create_app(config: AppConfig) -> FastAPI:
     bot_config = _new_cfg(body, old)  # empty password keeps the old one
     if bot_config.name != name and (bot_config.name in bots or bot_config.name in from_config):
       raise HTTPException(409, f"a bot called {bot_config.name} already exists")
+    if old == bot_config and name in bots:
+      return {"name": name}
     ui_bots.save([bot_config if ui_bot.name == name else ui_bot for ui_bot in ui_bots.load()])
-    await _stop(name)
-    await _start(bot_config)
+    with live.editing(old, bot_config) if live else contextlib.nullcontext():
+      await _stop(name)
+      await _start(bot_config)
     return {"name": bot_config.name}
 
   @app.delete("/api/manage/bots/{name}")
@@ -606,6 +643,8 @@ def create_app(config: AppConfig) -> FastAPI:
     _guard(request)
     _ui_cfg(name)
     ui_bots.save([ui_bot for ui_bot in ui_bots.load() if ui_bot.name != name])
+    if live:
+      live.remove(name)
     await _stop(name)
     return {"removed": name}
 
@@ -624,6 +663,8 @@ def create_app(config: AppConfig) -> FastAPI:
   async def manage_reset(name: str, body: dict):
     connector = _bot(name)
     parts = [part for part in body.get("parts") or [] if part in (*db.BOT_PARTS, "logs")]
+    if live:
+      live.suspend(name, "bot data reset")
     gone = await asyncio.to_thread(db.reset_bot, name, parts)
     if "logs" in parts:
       gone["logs"] = len(connector.logs_kept) + len(connector.logs_debug)
@@ -932,7 +973,6 @@ def create_app(config: AppConfig) -> FastAPI:
   # /api/manage/; /api/view is the same page for percent-only viewers
   # ===========================================================================
   share_limit = RateLimit(limit=60, window=60)  # requests per address per minute on share links
-  NO_STORE = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
 
   @app.get("/api/manage/shares")
   async def shares_list():
@@ -983,6 +1023,7 @@ def create_app(config: AppConfig) -> FastAPI:
       "bots": len(bots),
       "btcgate": gate is not None,
       "orderflow": flow is not None,
+      "dashboard": live is not None,
     }
 
   @app.get("/api/bots")
@@ -1279,7 +1320,7 @@ def create_app(config: AppConfig) -> FastAPI:
     # any other non-api path is a page of the single-page app
     @app.get("/{path:path}", include_in_schema=False)
     async def spa(path: str):
-      if path.startswith("api/"):
+      if path.startswith("api/") or (not live and path.rstrip("/") == "live"):
         raise HTTPException(404, "no such api route")
       root = os.path.realpath(web)
       file_path = os.path.realpath(os.path.join(root, path))

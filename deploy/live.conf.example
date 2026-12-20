@@ -1,0 +1,19 @@
+# nginx http context. Replace hostname, TLS paths and static root before enabling.
+limit_req_zone $binary_remote_addr zone=live_reads:2m rate=1r/s;
+
+server {
+    listen 80;
+    server_name results.example.com;
+    return 308 https://results.example.com$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name results.example.com;
+    ssl_certificate /etc/letsencrypt/live/results.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/results.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    root /srv/nfiforge/frontend/dist;
+    include /etc/nginx/snippets/live-locations.conf;
+}

@@ -33,6 +33,8 @@ No real bot needed: `python scripts/demo_bot.py` runs a demo freqtrade on :18080
 ```bash
 .venv/bin/ruff check backend && .venv/bin/pytest -q
 cd frontend && npm run build                 # type check + build
+npx playwright install --only-shell chromium # once per browser version, from frontend/
+npm run test:live                          # built /live with synthetic API responses
 ```
 
 - One change per pull request, on its own branch, against `main`.

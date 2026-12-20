@@ -8,7 +8,7 @@ import hashlib
 import hmac
 import secrets
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 
 ROLES = ("admin", "viewer")
 SESSION_DAYS = 30
@@ -79,18 +79,34 @@ def digest(value: str) -> str:
 
 class RateLimit:
   # failed logins per client address: 5 in 5 minutes, then wait
-  def __init__(self, limit: int = 5, window: float = 300) -> None:
-    self.limit, self.window = limit, window
-    self.fails: dict[str, deque[float]] = defaultdict(deque)
+  def __init__(self, limit: int = 5, window: float = 300, capacity: int = 4096) -> None:
+    self.limit, self.window, self.capacity = limit, window, capacity
+    self.fails: OrderedDict[str, deque[float]] = OrderedDict()
 
   def blocked(self, key: str) -> float:
-    fails, now = self.fails[key], time.time()
-    while fails and fails[0] < now - self.window:
+    now = time.monotonic()
+    # Ordered by most recent attempt. Never evict an active login limit to admit a new address.
+    while self.fails and next(iter(self.fails.values()))[-1] <= now - self.window:
+      self.fails.popitem(last=False)
+    fails = self.fails.get(key)
+    if fails is None:
+      if len(self.fails) >= self.capacity:
+        for address, attempts in self.fails.items():
+          if len(attempts) < self.limit or attempts[0] <= now - self.window:
+            del self.fails[address]
+            break
+        else:
+          return 1
+      return 0
+    while fails[0] <= now - self.window:
       fails.popleft()
     return (fails[0] + self.window - now) if len(fails) >= self.limit else 0
 
   def fail(self, key: str) -> None:
-    self.fails[key].append(time.time())
+    if key not in self.fails and len(self.fails) >= self.capacity and self.blocked(key):
+      return
+    self.fails.setdefault(key, deque(maxlen=self.limit)).append(time.monotonic())
+    self.fails.move_to_end(key)
 
   def clear(self, key: str) -> None:
     self.fails.pop(key, None)

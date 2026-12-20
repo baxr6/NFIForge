@@ -1108,3 +1108,41 @@ def test_removed_bots_data_goes(tmp_path):
   }
   assert [db.bot_data(bot)["equity"] for bot in ("Live", "Old", "Typo")] == [1, 0, 1]
   assert db.bot_data("Old")["notes"] == 1  # notes age out on their own
+
+
+async def test_single_worker_per_data_directory(tmp_path, monkeypatch):
+  from nfiforge.app import create_app
+
+  config = _cfg("http://127.0.0.1:1")
+  config.data_dir = str(tmp_path)
+  config.bots.clear()
+  config.dashboard.enabled = True
+  first, second = create_app(config), create_app(config)
+  monkeypatch.setenv("WEB_CONCURRENCY", "2")
+  with pytest.raises(RuntimeError, match="WEB_CONCURRENCY=1"):
+    async with first.router.lifespan_context(first):
+      pytest.fail("multiple workers allowed")
+  monkeypatch.delenv("WEB_CONCURRENCY")
+  async with first.router.lifespan_context(first):
+    with pytest.raises(RuntimeError, match="already owns"):
+      async with second.router.lifespan_context(second):
+        pytest.fail("duplicate worker started")
+  async with second.router.lifespan_context(second):
+    pass
+
+
+async def test_dashboard_lock_unsupported(tmp_path, monkeypatch, caplog):
+  import errno
+  import fcntl
+
+  from nfiforge.app import create_app
+
+  cfg = AppConfig(data_dir=str(tmp_path), dashboard={"enabled": True}, update_check=False)
+  app = create_app(cfg)
+
+  def unavailable(*args):
+    raise OSError(errno.ENOLCK, "lock unavailable")
+
+  monkeypatch.setattr(fcntl, "flock", unavailable)
+  async with app.router.lifespan_context(app):
+    assert "Continuing without a lock" in caplog.text

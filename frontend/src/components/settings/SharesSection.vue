@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
+import { features } from "@/lib/features"
+import { computed, defineAsyncComponent, onMounted, ref } from "vue"
 import { useLive } from "@/stores/live"
+
+const PublicDashboard = defineAsyncComponent(() => import("./PublicDashboard.vue"))
 
 // admins: share links. anyone with a link sees the chosen bots' results in percent only, without an account
 // (docs/SHARING.md). the link is shown once when made; only a hash of it is kept
@@ -47,6 +50,7 @@ const shows = (options: Opts) => SWITCHES.filter(([key]) => options[key]).map(([
 </script>
 
 <template>
+  <PublicDashboard v-if="features.dashboard" />
   <section class="panel p-4">
     <div class="panel-title">Share links</div>
     <p class="text-xs text-dim mt-1 mb-3">a page anyone with the link can open without an account: the chosen bots' results in percent only (no balances,

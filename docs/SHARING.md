@@ -1,6 +1,114 @@
 # Share links, viewer access and CSV export
 
-Design notes.
+## Public dashboard
+
+The module is off by default. To enable it, add this to `config.yaml` and restart NFIForge.
+
+```yaml
+dashboard:
+  enabled: true
+```
+
+With the module off, the server registers no dashboard API routes, runs no publication
+checks and takes no dashboard lock. Turning it off preserves saved settings. Unpublish
+first if results should stay private after re-enabling.
+
+Under **Settings → Public dashboard**, choose the bots, their display order, public names,
+descriptions, theme and sections. Preview privately, check each trading mode, then publish.
+A changed selection or a new server session requires a fresh preview. Keep account details out
+of public names and descriptions. The optional **Public URL** sets the admin shortcut after
+publication. Enter an HTTPS URL ending in `/live` (HTTP is allowed on loopback), or leave it
+blank for the current host. Configure the public proxy separately.
+
+Publication is bound to each bot’s configured URL, username, container, reported name, exchange,
+trading mode and simulation flags. Saving unchanged settings keeps the selection and publication.
+After a connector restart, results wait for identity verification and a successful history sync.
+A local rename preserves the public alias. Deleting a bot removes it from the selection.
+A changed identity, missing bot, detected database replacement or manual data reset suspends
+publication. Settings shows the reason. Resolve any database warning and review the selection before publishing again.
+Removing a bot suspends a comparison-only publication if fewer than two bots remain.
+At startup, verified bots can show results while others await their first sync. If one bot’s
+calculation fails, its results stay hidden until a successful refresh. Identity mismatches
+still suspend the whole publication.
+Older publications without a binding or explicit sections also require review. New sections
+require explicit permission. The bot API has no permanent database identifier. A replacement
+reporting identical metadata may be indistinguishable until a full history check detects a reset.
+Unpublish before replacing a bot or account.
+
+Visitors at `/live` can override the theme locally. The page reads a cached `/api/live` snapshot once
+a minute while visible. The server uses existing closed trades. Concurrent requests share a single
+refresh. After two minutes without a successful history sync, the page warns visitors. At three
+minutes it hides that bot’s results and drops it from comparisons. Reporting delay does not affect
+these timers. If calculation fails, the server flags the cached snapshot and stops serving it when
+the oldest displayed history or the snapshot itself reaches three minutes. Visitors see results
+again on the next successful refresh with fresh data.
+Unpublishing invalidates the cache immediately. Downloaded copies may still exist.
+
+The audit log records previews, publication, updates and unpublishing, including rejected admin
+requests. Automatic removals and suspensions appear as system events. Dashboard descriptions
+and preview tokens are excluded from these events.
+
+The calendar publishes each UTC date, return and count. A single close can reveal its account
+impact. Disable the calendar if this is sensitive. Daily win/loss counts and average holding time
+are independent opt-ins. Each needs at least three closes, and holding time needs three valid durations.
+Long/short groups with fewer than three closes are omitted. Aggregates can still reveal activity
+through changes over time. Delay results by 0–1440 minutes to shift the cutoff for all calculations.
+Connection status and the last history sync time remain current.
+
+Comparison appears when two or more published bots have data. Its chart starts at 100 on a common
+date when the equity chart is enabled. The figures below cover each bot’s selected period.
+Periods include the cutoff day in UTC. Returns, expectancy and direction contributions use realised
+equity at the period start. The calendar follows close dates independently of the period selector.
+It includes up to 365 days of detail. Monthly and annual returns cover available history and use
+opening equity for each month or year. Charts sample daily closes. Drawdown calculations use every
+close, combining trades closed in the same second. Open P&L and external transfers are excluded.
+
+### Dedicated public hostname
+
+Keep the authenticated app on a private hostname. Bind NFIForge to loopback and run one API process.
+With the dashboard enabled, use the NFIForge entry point with `WEB_CONCURRENCY` unset or set to `1`. Startup takes an
+exclusive lock on `.nfiforge.lock` in the data directory before connecting to bots. The file
+remains after shutdown, but the OS releases the lock when the worker exits. Do not delete
+the file while running. Keep ASGI lifespan enabled and use a local filesystem supporting
+`flock`. If locking is unsupported, startup logs a warning and continues. In that case, enforce
+one worker in your deployment. Separate replicas with independent storage cannot coordinate this lock.
+
+Never expose the Vite development server. For nginx on the same host, use
+`deploy/live.conf.example` in the nginx http context and install `deploy/live-locations.conf`
+at the include path in that example. Set the domain, certificate paths and static root. Build
+with `cd frontend && npm run build` and deploy only the contents of `frontend/dist` to that root.
+Load nginx’s standard MIME types. Test with `nginx -t` before reloading.
+
+Only GET requests for `/api/live` are forwarded. The proxy discards incoming headers, including
+cookies and authorization, and supplies the direct client IP. Set `FORWARDED_ALLOW_IPS=127.0.0.1`
+for the loopback proxy. If using a CDN, configure nginx to trust client IP information only
+from that CDN’s verified proxy addresses. The example limits reads per IP and disables caching.
+Verify that the page and snapshot load over HTTPS, and that `/settings`, `/api/manage/live` and
+`/ws` return 404 on the public hostname. Keep public and admin sessions on separate hostnames.
+
+### Docker and client addresses
+
+The dashboard allows 600 reads per minute per client address. Visitors refresh once a minute
+and share the same cached calculation. Sign-in and share links keep their existing limits.
+A proxy that hides client addresses can put all visitors in one bucket. Keep the per-client
+limit at the public nginx edge and configure the API to trust only the immediate proxy.
+
+- **Host network** — With `network_mode: host` as in `docker-compose.example.yml` and nginx
+  on the host, use `host: 127.0.0.1`, `proxy_pass http://127.0.0.1:8880/api/live` and
+  `FORWARDED_ALLOW_IPS=127.0.0.1` in the NFIForge container.
+- **Bridge network, nginx on the host** — Set `host: 0.0.0.0` inside the container and publish
+  only `127.0.0.1:8880:8880`. Use the same nginx upstream. Check the source address seen by
+  Uvicorn. Docker may translate it to the bridge gateway. Trust that exact gateway address
+  only if all traffic from it comes from trusted proxies.
+- **Both in Docker** — Put nginx and NFIForge on a private network, publish only nginx's
+  web ports and point the live proxy at `http://nfiforge:8880/api/live`. Set
+  `FORWARDED_ALLOW_IPS` to nginx's stable private IP in the NFIForge container.
+
+Keep nginx's replacement of `X-Forwarded-For` with the direct client IP. Avoid wildcard trust.
+Check that requests from two different networks show distinct client addresses in the API
+access log. For 429 responses, check the edge limit and the API's `Retry-After` header.
+
+## Share link design notes
 
 Three additions, taken from what nfi-desk offers: a share link that shows results without amounts, per-user access
 for viewers, and downloading tables as CSV / Excel. Admins keep full access; nothing changes for existing accounts
@@ -36,7 +144,7 @@ Percent of what: the bot's starting balance, as Analytics already does. It refre
 
 **Safety**
 
-- Only `/s/...` and `/api/share/<code>` open without signing in; every other path still needs an account.
+- Share links use `/s/...` and `/api/share/<code>`. The separate opt-in public dashboard uses `/live` and `/api/live`.
 - The share answer is built field by field (an allow list), never by removing fields from existing answers. A test
   feeds fake bots through it and fails on any amount-like key (stake, amount, balance, price, abs profit, wallet).
 - Wrong or revoked codes get the same 404 with a small delay; 60 requests a minute per address. `noindex`,

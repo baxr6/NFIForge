@@ -200,6 +200,7 @@ def test_closed_trade_wakes_history(fake):
 async def test_logs_poll_reads_100_lines_and_misses_none(monkeypatch):
   # the bot logs 0, 30 then 250 lines between polls: the small read covers 30, the 250 burst falls back to 1000
   import asyncio
+  from types import SimpleNamespace
 
   from nfiforge.connectors import freqtrade
 
@@ -215,18 +216,16 @@ async def test_logs_poll_reads_100_lines_and_misses_none(monkeypatch):
     limits.append(params["limit"])
     return {"logs": buffer[-params["limit"] :]}
 
-  real_sleep = asyncio.sleep
-
   async def sleep(_seconds):
     try:
       add(next(bursts))
     except StopIteration:
       connector._stopping = True
-    await real_sleep(0)
+    await asyncio.sleep(0)
 
   add(1200)
   monkeypatch.setattr(connector.client, "get", get)
-  monkeypatch.setattr(freqtrade.asyncio, "sleep", sleep)
+  monkeypatch.setattr(freqtrade, "asyncio", SimpleNamespace(sleep=sleep))
   await connector._logs_loop()
   assert limits == [1000, 100, 100, 100, 1000, 100]
   assert [entry[4] for entry in connector.logs_kept] == [f"line {n}" for n in range(200, 1485)]
