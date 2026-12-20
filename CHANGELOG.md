@@ -8,6 +8,7 @@ Update an install with `./install.sh --update`.
 - Enable `dashboard.enabled` (off by default) to preview and publish selected bots at `/live` with custom names, descriptions, themes and sections. The dashboard refreshes every minute from existing trade history and includes a profit calendar, performance charts and bot comparisons.
 - Publication changes are audited. Admins can delay results by up to 24 hours. Stale results are hidden after three minutes, and detected bot replacements suspend publication.
 - When the dashboard is enabled, NFIForge checks for duplicate API workers sharing a data directory. Leave `WEB_CONCURRENCY` unset or set it to `1`.
+- With freqtrade 2026.9 or older, NFI's trade data (the trade view, and `grind_1` of `system_v4_1` trades) no longer stays missing until a restart after the bot had no open trades for a moment.
 
 ## 1.3.9 (2026-12-20)
 

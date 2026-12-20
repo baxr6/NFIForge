@@ -399,10 +399,12 @@ class BotConnector:
           self.state.update(connected=True, error=None)
           self.publish({"type": "state_diff", "bot": self.bot.name, "data": {"connected": True, "error": None}})
       except httpx.HTTPStatusError as e:
-        if e.response.status_code == 404:  # older freqtrade without this endpoint: stop asking
+        if e.response.status_code != 404:
+          self._fail(f"{self.bot.name}: {path} -> HTTP {e.response.status_code}", path)
+        elif "Not Found" in e.response.text:  # older freqtrade without this endpoint: stop asking
           log.info("%s: %s not available, skipping", self.bot.name, path)
           return
-        self._fail(f"{self.bot.name}: {path} -> HTTP {e.response.status_code}", path)
+        # any other 404 is "nothing right now" (custom data without open trades, freqtrade <= 2026.9): ask again
       except Exception as e:
         self._fail(f"{self.bot.name}: {path} failed ({type(e).__name__}: {e})", path)
       await asyncio.sleep(every)
