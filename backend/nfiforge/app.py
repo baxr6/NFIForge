@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import fcntl
 import json
 import logging
 import math
@@ -24,7 +23,6 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from nfiforge import __version__, share, updates
-from nfiforge import dashboard as public
 from nfiforge.access import Access
 from nfiforge.access import clean as clean_access
 from nfiforge.alerts import Notifier
@@ -72,6 +70,9 @@ def docker_gateway(route: Path = Path("/proc/net/route")) -> str | None:
   return None
 
 
+NO_STORE = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
+
+
 def create_app(config: AppConfig) -> FastAPI:
   def _orderflow(changes: dict) -> OrderflowConfig:
     # config.yaml's order flow options with the settings page's changes over them (it can't switch it on / off)
@@ -99,8 +100,8 @@ def create_app(config: AppConfig) -> FastAPI:
 
   def _connector(bot_config: BotConfig) -> BotConnector:
     def publish(event):
-      if event.get("type") == "state_diff" and ("config" in event["data"] or "fresh_db" in event["data"]):
-        check_publication()
+      if live and event.get("type") == "state_diff" and ("config" in event["data"] or "fresh_db" in event["data"]):
+        live.check()
       hub.publish(event)
 
     connector = BotConnector(bot_config, config.poll, publish, db, notifier.trade_event, market)
@@ -114,6 +115,13 @@ def create_app(config: AppConfig) -> FastAPI:
   bots: dict[str, BotConnector] = {
     bot_config.name: _connector(bot_config) for bot_config in [*config.bots, *added] if bot_config.enabled
   }
+  live = None
+  if config.dashboard.enabled:
+    from nfiforge.dashboard.routes import Publication
+    from nfiforge.dashboard.routes import router as dashboard_router
+
+    live = Publication(db, bots)
+
   gate = None
   if config.btcgate.enabled:  # off = not imported, no worker, no routes
     from nfiforge.btcgate.settings import ALERT_TYPES
@@ -182,14 +190,7 @@ def create_app(config: AppConfig) -> FastAPI:
 
   @asynccontextmanager
   async def lifespan(app: FastAPI):
-    if os.environ.get("WEB_CONCURRENCY", "1") != "1":
-      raise RuntimeError("NFIForge requires a single API worker. Set WEB_CONCURRENCY=1.")
-    # Keep the inode in place. Closing the descriptor also releases the lock after a crash.
-    with (Path(config.data_dir) / ".nfiforge.lock").open("a") as lock:
-      try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-      except BlockingIOError as exc:
-        raise RuntimeError("Another NFIForge worker already owns this data directory.") from exc
+    with live.worker_lock(config.data_dir) if live else contextlib.nullcontext():
       async with services():
         yield
 
@@ -223,6 +224,8 @@ def create_app(config: AppConfig) -> FastAPI:
   )
   app.state.bots, app.state.hub, app.state.settings, app.state.db = bots, hub, store, db
   app.state.notifier = notifier
+  if live:
+    app.include_router(dashboard_router(live, NO_STORE))
 
   # ===========================================================================
   # ACCOUNTS: every api call needs a signed-in user (session cookie, HttpOnly, only its hash is stored).
@@ -572,13 +575,8 @@ def create_app(config: AppConfig) -> FastAPI:
     hub.publish({"type": "state_diff", "bot": bot_config.name, "data": connector.state})
 
   async def _stop(name: str) -> None:
-    if any(item["bot"] == name for item in dashboard["bots"]):
-      remaining = [item for item in dashboard["bots"] if item["bot"] != name]
-      published = dashboard["enabled"]
-      save_dashboard({**dashboard, "bots": remaining, "enabled": published and bool(remaining)})
-      if published:
-        db.add_audit("system", "-", "remove bot from dashboard", name)
-        check_publication()
+    if live:
+      live.remove(name)
     connector = bots.pop(name, None)
     if connector:
       await connector.stop()
@@ -662,7 +660,8 @@ def create_app(config: AppConfig) -> FastAPI:
   async def manage_reset(name: str, body: dict):
     connector = _bot(name)
     parts = [part for part in body.get("parts") or [] if part in (*db.BOT_PARTS, "logs")]
-    suspend_dashboard(name, "bot data reset")
+    if live:
+      live.suspend(name, "bot data reset")
     gone = await asyncio.to_thread(db.reset_bot, name, parts)
     if "logs" in parts:
       gone["logs"] = len(connector.logs_kept) + len(connector.logs_debug)
@@ -971,147 +970,6 @@ def create_app(config: AppConfig) -> FastAPI:
   # /api/manage/; /api/view is the same page for percent-only viewers
   # ===========================================================================
   share_limit = RateLimit(limit=60, window=60)  # requests per address per minute on share links
-  NO_STORE = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer"}
-
-  dashboard = db.dashboard()
-  snapshot = b""
-  refreshed = retry_at = expires = 0.0
-  refresh_task = None
-  revision = new_secret()[0]
-
-  def save_dashboard(settings: dict) -> None:
-    nonlocal dashboard, snapshot, retry_at, revision
-    db.save_dashboard(settings)
-    dashboard, snapshot, retry_at = settings, b"", 0.0
-    revision = new_secret()[0]
-
-  def suspend_dashboard(name: str, reason: str) -> None:
-    if dashboard["enabled"] and any(item["bot"] == name for item in dashboard["bots"]):
-      save_dashboard({**dashboard, "enabled": False, "suspended": True})
-      db.add_audit("system", "-", "suspend dashboard", f"{name}: {reason}")
-
-  def check_publication() -> bool:
-    if not dashboard["enabled"]:
-      return False
-    if len(dashboard["bots"]) == 1 and set(dashboard.get("sections", [])) == {"compare"}:
-      suspend_dashboard(dashboard["bots"][0]["bot"], "comparison requires two bots")
-      return False
-    ready = False
-    for item in dashboard["bots"]:
-      name = item["bot"]
-      connector = bots.get(name)
-      binding = dashboard.get("bindings", {}).get(name)
-      if not connector or not binding or not dashboard.get("sections"):
-        suspend_dashboard(name, "missing bot or permissions")
-        return False
-      state = connector.state
-      info = state.get("config")
-      if state.get("fresh_db") or (
-        info is not None and (type(info.get("dry_run")) is not bool or binding != public.identity(connector.bot, info))
-      ):
-        suspend_dashboard(name, "database changed" if state.get("fresh_db") else "connection or trading mode changed")
-        return False
-      if info and state["updated"].get("trades"):
-        ready = True
-    return ready
-
-  check_publication()
-
-  def admin_settings():
-    return JSONResponse({k: v for k, v in dashboard.items() if k != "bindings"}, headers=NO_STORE)
-
-  @app.get("/api/manage/live")
-  async def dashboard_settings():
-    return admin_settings()
-
-  @app.post("/api/manage/live")
-  async def dashboard_publish(body: public.Dashboard, request: Request, preview: bool = False):
-    request.state.audit_action = (
-      "preview dashboard" if preview else ("update dashboard" if dashboard["enabled"] else "publish dashboard")
-    )
-    request.state.audit_target = (
-      f"{len(body.bots)} bots, {len(body.sections)} sections, delay {body.delay_minutes}m, "
-      f"daily outcomes {body.daily_outcomes}, daily hours {body.daily_hours}"
-    )
-    names = {item.name.casefold() for item in body.bots}
-    selected = {item.bot for item in body.bots}
-    if len(names) != len(body.bots) or len(selected) != len(body.bots) or not selected.issubset(bots):
-      raise HTTPException(422, "Choose existing bots with distinct public names")
-    if len(selected) == 1 and set(body.sections) == {"compare"}:
-      raise HTTPException(422, "Choose two bots to show only the comparison")
-    bindings = {}
-    for name in selected:
-      connector = bots[name]
-      state = connector.state
-      info = state.get("config") or {}
-      if state.get("fresh_db") or not state["updated"].get("trades") or type(info.get("dry_run")) is not bool:
-        raise HTTPException(
-          409, "Wait for bot history and trading mode, and resolve any database changes before publishing."
-        )
-      bindings[name] = public.identity(connector.bot, info)
-    settings = body.model_dump() | {"enabled": True, "bindings": bindings}
-    stamp = digest(revision + json.dumps(settings, sort_keys=True))
-    if preview:
-      data = public.sources(bots, settings)
-      view = await asyncio.to_thread(public.dashboard_view, data, settings)
-      return JSONResponse(view, headers={**NO_STORE, "X-Dashboard-Preview": stamp})
-    if request.headers.get("x-dashboard-preview") != stamp:
-      raise HTTPException(409, "Preview the current bot connections and permissions before publishing.")
-    save_dashboard(settings)
-    return admin_settings()
-
-  @app.delete("/api/manage/live")
-  async def dashboard_unpublish(request: Request):
-    request.state.audit_target = f"{len(dashboard['bots'])} bots"
-    save_dashboard({**dashboard, "enabled": False, "suspended": False})
-    return admin_settings()
-
-  live_limit = RateLimit(limit=60, window=60)
-
-  async def rebuild(settings):
-    nonlocal snapshot, refreshed, retry_at, expires
-    try:
-      data = public.sources(bots, settings)
-
-      def build():
-        view = public.dashboard_view(data, settings)
-        # A recent HTTP response must never extend the lifetime of old trade data.
-        oldest = min((row["updated"] for row in view["bots"] if "ranges" in row), default=view["generated"])
-        return JSONResponse(view).body, oldest + public.MAX_AGE
-
-      body, deadline = await asyncio.to_thread(build)
-    except Exception:
-      log.exception("Public dashboard refresh failed")
-      if settings is dashboard:
-        retry_at = time.monotonic() + 15
-      return
-    # A revoked or replaced publication must never be restored by an in-flight refresh.
-    if settings is dashboard and check_publication():
-      snapshot, refreshed, expires = body, time.monotonic(), deadline
-      retry_at = 0.0
-
-  @app.get("/api/live")
-  async def live_page(request: Request):
-    nonlocal refresh_task
-    who = request.client.host if request.client else "?"
-    if wait := live_limit.blocked(who):
-      return Response(status_code=429, headers={**NO_STORE, "Retry-After": str(math.ceil(wait))})
-    live_limit.fail(who)
-    if not check_publication():
-      return Response(status_code=404 if not dashboard["enabled"] else 503, headers=NO_STORE)
-    now = time.monotonic()
-    if (not snapshot or now - refreshed >= 60 or time.time() >= expires) and now >= retry_at:
-      if refresh_task is None or refresh_task.done():
-        refresh_task = asyncio.create_task(rebuild(dashboard))
-      await asyncio.shield(refresh_task)
-    if not dashboard["enabled"]:
-      return Response(status_code=404, headers=NO_STORE)
-    if not snapshot or time.monotonic() - refreshed >= public.MAX_AGE or time.time() >= expires:
-      return Response(status_code=503, headers=NO_STORE)
-    headers = {**NO_STORE, "X-Live-Time": str(time.time())}
-    if retry_at:
-      headers["X-Live-Stale"] = "1"
-    return Response(snapshot, media_type="application/json", headers=headers)
 
   @app.get("/api/manage/shares")
   async def shares_list():
@@ -1162,6 +1020,7 @@ def create_app(config: AppConfig) -> FastAPI:
       "bots": len(bots),
       "btcgate": gate is not None,
       "orderflow": flow is not None,
+      "dashboard": live is not None,
     }
 
   @app.get("/api/bots")
@@ -1458,7 +1317,7 @@ def create_app(config: AppConfig) -> FastAPI:
     # any other non-api path is a page of the single-page app
     @app.get("/{path:path}", include_in_schema=False)
     async def spa(path: str):
-      if path.startswith("api/"):
+      if path.startswith("api/") or (not live and path.rstrip("/") == "live"):
         raise HTTPException(404, "no such api route")
       root = os.path.realpath(web)
       file_path = os.path.realpath(os.path.join(root, path))

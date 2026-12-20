@@ -93,6 +93,10 @@ class BtcgateConfig(BaseModel):
   memory_mb: int = Field(4096, ge=512)  # the worker is restarted when it uses more than this
 
 
+class DashboardConfig(BaseModel):
+  enabled: bool = False
+
+
 class OrderflowConfig(BaseModel):
   # the order flow worker (docs/ORDERFLOW.md): records trade streams + fills history; restart nfiforge after changing
   enabled: bool = False
@@ -125,6 +129,7 @@ class AppConfig(BaseModel):
   poll: PollIntervals = Field(default_factory=PollIntervals)
   bots: list[BotConfig] = Field(default_factory=list)  # more can be added from Settings
   btcgate: BtcgateConfig = Field(default_factory=BtcgateConfig)
+  dashboard: DashboardConfig = Field(default_factory=DashboardConfig)
   orderflow: OrderflowConfig = Field(default_factory=OrderflowConfig)
 
   @model_validator(mode="after")

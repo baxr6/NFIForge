@@ -1116,6 +1116,7 @@ async def test_single_worker_per_data_directory(tmp_path, monkeypatch):
   config = _cfg("http://127.0.0.1:1")
   config.data_dir = str(tmp_path)
   config.bots.clear()
+  config.dashboard.enabled = True
   first, second = create_app(config), create_app(config)
   monkeypatch.setenv("WEB_CONCURRENCY", "2")
   with pytest.raises(RuntimeError, match="WEB_CONCURRENCY=1"):
@@ -1128,3 +1129,20 @@ async def test_single_worker_per_data_directory(tmp_path, monkeypatch):
         pytest.fail("duplicate worker started")
   async with second.router.lifespan_context(second):
     pass
+
+
+async def test_dashboard_lock_unsupported(tmp_path, monkeypatch, caplog):
+  import errno
+  import fcntl
+
+  from nfiforge.app import create_app
+
+  cfg = AppConfig(data_dir=str(tmp_path), dashboard={"enabled": True}, update_check=False)
+  app = create_app(cfg)
+
+  def unavailable(*args):
+    raise OSError(errno.ENOLCK, "lock unavailable")
+
+  monkeypatch.setattr(fcntl, "flock", unavailable)
+  async with app.router.lifespan_context(app):
+    assert "Continuing without a lock" in caplog.text

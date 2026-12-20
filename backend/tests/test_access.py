@@ -61,7 +61,9 @@ async def test_viewer_access(fake, tmp_path):
   _, url, _ = fake
   from nfiforge.app import create_app
 
-  app = create_app(_cfg(url, tmp_path))
+  cfg = _cfg(url, tmp_path)
+  cfg.dashboard.enabled = True
+  app = create_app(cfg)
   db = app.state.db
   transport = httpx.ASGITransport(app=app)
   async with (

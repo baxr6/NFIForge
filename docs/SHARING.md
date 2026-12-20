@@ -2,6 +2,17 @@
 
 ## Public dashboard
 
+The module is off by default. To enable it, add this to `config.yaml` and restart NFIForge.
+
+```yaml
+dashboard:
+  enabled: true
+```
+
+With the module off, the server registers no dashboard API routes, runs no publication
+checks and takes no dashboard lock. Turning it off preserves saved settings. Unpublish
+first if results should stay private after re-enabling.
+
 Under **Settings → Public dashboard**, choose the bots, their display order, public names,
 descriptions, theme and sections. Preview privately, check each trading mode, then publish.
 A changed selection or a new server session requires a fresh preview. Keep account details out
@@ -53,11 +64,12 @@ close, combining trades closed in the same second. Open P&L and external transfe
 ### Dedicated public hostname
 
 Keep the authenticated app on a private hostname. Bind NFIForge to loopback and run one API process.
-Use the NFIForge entry point with `WEB_CONCURRENCY` unset or set to `1`. Startup takes an
+With the dashboard enabled, use the NFIForge entry point with `WEB_CONCURRENCY` unset or set to `1`. Startup takes an
 exclusive lock on `.nfiforge.lock` in the data directory before connecting to bots. The file
 remains after shutdown, but the OS releases the lock when the worker exits. Do not delete
 the file while running. Keep ASGI lifespan enabled and use a local filesystem supporting
-`flock`. Separate replicas with independent storage cannot coordinate this lock.
+`flock`. If locking is unsupported, startup logs a warning and continues. In that case, enforce
+one worker in your deployment. Separate replicas with independent storage cannot coordinate this lock.
 
 Never expose the Vite development server. For nginx on the same host, use
 `deploy/live.conf.example` in the nginx http context and install `deploy/live-locations.conf`

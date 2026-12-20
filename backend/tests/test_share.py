@@ -2,8 +2,10 @@ import asyncio
 
 import httpx
 import pytest
-from nfiforge import dashboard, share
+from nfiforge import share
 from nfiforge.access import clean as clean_access
+from nfiforge.dashboard import routes
+from nfiforge.dashboard import statistics as dashboard
 from test_access import _cfg
 from test_phase0 import _signin, _wait
 
@@ -194,11 +196,37 @@ async def test_share_rate_limit(fake, tmp_path):
     assert sorted({response.status_code for response in got}) == [404, 429]
 
 
+def _dashboard_config(url, tmp_path):
+  cfg = _cfg(url, tmp_path)
+  cfg.dashboard.enabled = True
+  return cfg
+
+
+async def test_dashboard_disabled(tmp_path, monkeypatch):
+  from nfiforge.app import create_app
+  from nfiforge.store import Store
+
+  cfg = _cfg("http://127.0.0.1:1", tmp_path)
+  cfg.bots.clear()
+  monkeypatch.setattr(Store, "dashboard", lambda db: pytest.fail("dashboard loaded while disabled"))
+  monkeypatch.setenv("WEB_CONCURRENCY", "2")
+  app = create_app(cfg)
+  async with (
+    app.router.lifespan_context(app),
+    httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client,
+  ):
+    assert not (await client.get("/api/health")).json()["dashboard"]
+    assert (await client.get("/api/live")).status_code == 404
+    await _signin(app, client)
+    assert (await client.get("/api/manage/live")).status_code == 404
+    assert not (tmp_path / ".nfiforge.lock").exists()
+
+
 async def test_dashboard(fake, tmp_path):
   from nfiforge.app import create_app
 
   _, url, _ = fake
-  app = create_app(_cfg(url, tmp_path))
+  app = create_app(_dashboard_config(url, tmp_path))
   transport = httpx.ASGITransport(app=app)
   async with (
     app.router.lifespan_context(app),
@@ -361,18 +389,21 @@ async def test_publication_guard(tmp_path, monkeypatch):
   db = Store(tmp_path)
   legacy = {"enabled": True, "title": "Demo", "bots": [{"bot": "Fake", "name": "Public", "description": ""}]}
   db.save_dashboard(legacy)
-  cfg = _cfg("http://127.0.0.1:18080", tmp_path)
+  cfg = _dashboard_config("http://127.0.0.1:18080", tmp_path)
   app = create_app(cfg)
+  async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+    assert (await client.get("/api/live")).status_code == 404
   assert not db.dashboard()["enabled"]
   bot = app.state.bots["Fake"]
   info = {"dry_run": True}
   settings = legacy | {"sections": ["calendar"], "bindings": {"Fake": dashboard.identity(bot.bot, info)}}
-  db.save_dashboard(settings)
   db.save_dashboard(settings | {"sections": ["compare"]})
-  create_app(cfg)
+  app = create_app(cfg)
+  async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+    assert (await client.get("/api/live")).status_code == 404
   assert db.dashboard()["suspended"] and not db.dashboard()["enabled"]
   db.save_dashboard(settings)
-  replacement = create_app(_cfg("http://127.0.0.1:18081", tmp_path))
+  replacement = create_app(_dashboard_config("http://127.0.0.1:18081", tmp_path))
   replacement.state.bots["Fake"]._set("config", info)
   assert not db.dashboard()["enabled"]
 
@@ -415,7 +446,7 @@ async def test_live_expiry_and_recovery(tmp_path, monkeypatch):
   from nfiforge import app as api
   from nfiforge.store import Store
 
-  cfg = _cfg("http://127.0.0.1:18080", tmp_path)
+  cfg = _dashboard_config("http://127.0.0.1:18080", tmp_path)
   info = {"dry_run": True}
   Store(tmp_path).save_dashboard(
     {
@@ -430,7 +461,7 @@ async def test_live_expiry_and_recovery(tmp_path, monkeypatch):
   app = api.create_app(cfg)
   now = 1709251200
   clock = SimpleNamespace(time=lambda: now, monotonic=lambda: now)
-  monkeypatch.setattr(api, "time", clock)
+  monkeypatch.setattr(routes, "time", clock)
   monkeypatch.setattr(dashboard, "time", clock)
   for bot in app.state.bots.values():
     bot._set("config", info)
