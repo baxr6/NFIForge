@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.4.3 (2026-12-20)
 
 - Trading: with many bots, the bot tabs swipe sideways on a phone instead of being squeezed until names and the LIVE badge were cut off.
 
