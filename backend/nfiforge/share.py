@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import re
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -159,6 +161,16 @@ def view(bots: dict[str, Any], names: list[str], options: dict, title: str = "")
       for i, name in enumerate(shown, 1)
     ],
   }
+
+
+class HideCodes(logging.Filter):
+  # the code in a share link's address is the key to it: the access log shows the address with the code taken out
+  CODE = re.compile(r"(/s/|/api/share/)[^/?#\s\"]+")
+
+  def filter(self, record: logging.LogRecord) -> bool:
+    if isinstance(record.args, tuple):
+      record.args = tuple(self.CODE.sub(r"\1<code>", arg) if isinstance(arg, str) else arg for arg in record.args)
+    return True
 
 
 def row(record: tuple) -> dict:
