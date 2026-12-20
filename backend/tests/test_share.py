@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 import httpx
 import pytest
@@ -181,6 +182,25 @@ async def test_share_links(fake, tmp_path):
       assert [bot["name"] for bot in view["bots"]] == ["Other"]
       assert (await viewer.get("/api/bots/Other/state")).status_code == 403
       _no_amounts(view, app.state.bots["Other"].state, list(app.state.bots["Other"].history.values()))
+
+
+def test_access_log_hides_codes():
+  # uvicorn's access log call: client, method, path with query, http version, status
+  code = "Ab3_x-9" * 6
+  hide = share.HideCodes()
+  for path, shown in [
+    (f"/s/{code}", "/s/<code>"),
+    (f"/api/share/{code}", "/api/share/<code>"),
+    (f"/s/{code}?ref=1", "/s/<code>?ref=1"),
+    (f"//s/{code}/", "//s/<code>/"),
+    ("/api/health", "/api/health"),
+    ("/assets/index.js", "/assets/index.js"),
+  ]:
+    record = logging.LogRecord(
+      "uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d', ("1.2.3.4:5", "GET", path, "1.1", 200), None
+    )
+    assert hide.filter(record) and record.getMessage() == f'1.2.3.4:5 - "GET {shown} HTTP/1.1" 200'
+    assert code not in record.getMessage()
 
 
 async def test_share_rate_limit(fake, tmp_path):
