@@ -112,6 +112,7 @@ Each bot has these settings in Manage Bots → edit (or in `config.yaml`):
 | Signal radar (`radar`) | the Signal Radar page for this bot |
 | Name, address and login | how NFIForge reaches the bot |
 | Docker container (`container`, optional) | shown on the Bot card, so you know what to `docker restart` |
+| Starting balance (`starting_balance`, optional) | what you first put in, in the stake currency: the public dashboard and share links work percentages out from it. Empty = freqtrade's figure, which is wrong once money is moved in or out |
 
 ## Phones
 

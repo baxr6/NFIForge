@@ -25,6 +25,9 @@ const enabled = ref(false)
 const busy = ref(false)
 const preview = ref<Snapshot>()
 const message = ref("")
+// synced bots the page can't show: without a starting balance above 0 there are no percentages
+const noStart = computed(() => (preview.value?.bots ?? []).flatMap((row, i) =>
+  row.updated && !row.unavailable && !row.ranges && preview.value!.generated - row.updated < preview.value!.maxAge ? [entries.value[i].bot] : []))
 const path = "/api/manage/live"
 watch([entries, title, publicUrl, description, theme, sections, dailyOutcomes, dailyHours, delay], () => { preview.value = undefined; message.value = "" }, { deep: true })
 
@@ -126,6 +129,7 @@ onMounted(() => update("load"))
       </fieldset>
     </form>
     <p role="status">{{ message }}</p>
+    <p v-if="noStart.length" class="text-warn mt-2">No results for {{ noStart.join(", ") }}: freqtrade reports no usable starting balance, usually because money was moved in or out. Set <b>Starting balance</b> in Manage Bots, or <span class="num">starting_balance:</span> under the bot in config.yaml and restart, then preview again.</p>
     <LiveView v-if="preview" class="mt-4 rounded-xl" :preview="preview" />
   </section>
 </template>

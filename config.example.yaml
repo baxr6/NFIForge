@@ -15,6 +15,7 @@ bots:
     username: freqtrader
     password_env: LIVE_FT_PASSWORD
     # trading: true        # allow trade actions on this bot (with write_actions: true)
+    # starting_balance: 1000  # what you first put in: for percentages on /live and share links
   # - name: Dry
   #   url: http://127.0.0.1:8081
   #   username: freqtrader

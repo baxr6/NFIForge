@@ -63,6 +63,17 @@ It includes up to 365 days of detail. Monthly and annual returns cover available
 opening equity for each month or year. Charts sample daily closes. Drawdown calculations use every
 close, combining trades closed in the same second. Open P&L and external transfers are excluded.
 
+### Starting balance
+
+Every percentage is worked out from what the account started with. Freqtrade doesn't store that: without
+`available_capital` it takes the wallet minus closed profit, so withdrawals lower it and deposits raise it. At zero or
+below there are no percentages, and the page shows no results for that bot.
+
+Set what you first put in, in the stake currency: **Starting balance** in Manage Bots, or for a bot in config.yaml
+`starting_balance: 100` under it, then restart NFIForge. The dashboard and share links then show profit on that amount,
+as if nothing was moved in or out. The amount itself is never in their answer, and nothing is sent to the bot. Don't set
+`available_capital` in the bot's config for this: it changes how much the bot trades with.
+
 ### Dedicated public hostname
 
 Keep the authenticated app on a private hostname. Bind NFIForge to loopback and run one API process.
@@ -140,7 +151,7 @@ amounts, prices or profit in USDT, so nothing on it can be used to work out the 
 | Open positions | pair, long / short, leverage, time open, profit %, number of buys (no stake, no prices) |
 | Closed trades | last 50: pair, side, open / close time, duration, profit %; tag and exit reason if switched on |
 
-Percent of what: the bot's starting balance, as Analytics already does. It refreshes every 30 s; no websocket.
+Percent of what: the bot's `starting_balance` when set (see below), else the starting balance freqtrade reports. It refreshes every 30 s; no websocket.
 
 **Safety**
 

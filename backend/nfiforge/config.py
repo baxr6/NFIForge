@@ -41,6 +41,9 @@ class BotConfig(BaseModel):
   trading: bool = False  # force entries / exits from nfiforge; also needs write_actions: true
   radar: bool = False  # signal radar: every pair's latest candle after each new candle (one small request per pair)
   container: str | None = None  # docker container name, shown on the bot card (what `docker restart` takes)
+  # what the account started with, in the stake currency: what /live and share links work percentages out from.
+  # unset = freqtrade's figure, which goes wrong (even negative) once money is moved in or out
+  starting_balance: float | None = Field(None, gt=0, allow_inf_nan=False)
 
   @field_validator("name")
   @classmethod

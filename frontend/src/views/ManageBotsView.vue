@@ -4,11 +4,11 @@ import { useLive } from "@/stores/live"
 
 // which bots NFIForge watches: add / edit / remove without touching files; bots from config.yaml are listed but locked
 const live = useLive()
-type Row = { name: string; url: string; username: string; source: "config" | "ui"; trading: boolean; radar: boolean; container: string | null }
+type Row = { name: string; url: string; username: string; source: "config" | "ui"; trading: boolean; radar: boolean; container: string | null; starting_balance: number | null }
 const rows = ref<Row[]>([])
 const whyNot = ref<string | null>(null)
 const writeActions = ref(false)
-const blank = () => ({ name: "", url: "http://127.0.0.1:8080", username: "freqtrader", password: "", trading: false, radar: false, container: "" })
+const blank = () => ({ name: "", url: "http://127.0.0.1:8080", username: "freqtrader", password: "", trading: false, radar: false, container: "", starting_balance: "" as number | "" })
 const form = ref(blank())
 const editing = ref<string | null>(null)  // name of the bot being edited, null = adding
 const open = ref(false)
@@ -22,7 +22,7 @@ async function load() {
 onMounted(load)
 
 function startAdd() { form.value = blank(); editing.value = null; msg.value = null; open.value = true }
-function startEdit(bot: Row) { form.value = { name: bot.name, url: bot.url, username: bot.username, password: "", trading: bot.trading, radar: bot.radar, container: bot.container ?? "" }; editing.value = bot.name; msg.value = null; open.value = true }
+function startEdit(bot: Row) { form.value = { name: bot.name, url: bot.url, username: bot.username, password: "", trading: bot.trading, radar: bot.radar, container: bot.container ?? "", starting_balance: bot.starting_balance ?? "" }; editing.value = bot.name; msg.value = null; open.value = true }
 
 async function call(method: string, path: string, body?: object) {
   const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })
@@ -144,6 +144,7 @@ const inp = "mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 tex
           <label class="text-sm text-dim">API url<input v-model="form.url" required :class="inp" placeholder="http://127.0.0.1:8080" /></label>
           <label class="text-sm text-dim">API username<input v-model="form.username" required :class="inp" autocomplete="off" /></label>
           <label class="text-sm text-dim">Docker container <span class="text-faint">(optional)</span><input v-model="form.container" :class="inp" autocomplete="off" placeholder="freqtrade" /></label>
+          <label class="text-sm text-dim">Starting balance <span class="text-faint">(optional, for percentages on the public dashboard and share links)</span><input v-model.number="form.starting_balance" type="number" min="0" step="any" :class="inp" placeholder="worked out by freqtrade" /></label>
           <label class="text-sm text-dim">API password
             <input v-model="form.password" type="password" :required="!editing" :class="inp" autocomplete="new-password" :placeholder="editing ? 'leave empty to keep it' : ''" /></label>
         </div>

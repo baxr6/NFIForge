@@ -110,6 +110,7 @@ def create_app(config: AppConfig) -> FastAPI:
     )  # the browser shows trade buttons only when true
     connector.state["radar"] = bot_config.radar
     connector.state["container"] = bot_config.container
+    connector.state["starting_balance"] = bot_config.starting_balance
     return connector
 
   bots: dict[str, BotConnector] = {
@@ -562,6 +563,9 @@ def create_app(config: AppConfig) -> FastAPI:
         trading=bool(body["trading"]) if "trading" in body else (old.trading if old else False),
         radar=bool(body["radar"]) if "radar" in body else (old.radar if old else False),
         container=str(body["container"]) if "container" in body else (old.container if old else None),
+        starting_balance=(body["starting_balance"] or None)
+        if "starting_balance" in body
+        else (old.starting_balance if old else None),
       )
     except ValidationError as e:
       raise HTTPException(
@@ -592,6 +596,7 @@ def create_app(config: AppConfig) -> FastAPI:
         "trading": connector.bot.trading,
         "radar": connector.bot.radar,
         "container": connector.bot.container,
+        "starting_balance": connector.bot.starting_balance,
       }
       for name, connector in bots.items()
     ]
