@@ -13,7 +13,7 @@ from typing import Literal, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 from nfiforge.auth import digest
-from nfiforge.share import DAYS, _day, _num, _pct
+from nfiforge.share import DAYS, _day, _pct, start_balance
 
 DAY = 86400000
 MAX_AGE = 180
@@ -93,7 +93,7 @@ def sources(bots, settings):
       state["updated"].get("trades"),
       state["config"]["dry_run"],
       bool(state.get("connected")),
-      _num((state.get("balance") or {}).get("starting_capital")),
+      start_balance(state),
       list(connector.history.values()),
     )
   return result

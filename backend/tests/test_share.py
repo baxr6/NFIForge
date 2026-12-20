@@ -583,3 +583,66 @@ async def test_dashboard_bot_edits(tmp_path, monkeypatch):
     assert saved["bots"][0]["bot"] == "Renamed"
     assert (await client.delete(edit)).status_code == 200
     assert not (await client.get(path)).json()["bots"]
+
+
+def test_starting_balance_replaces_freqtrades():
+  # profits withdrawn: freqtrade's derived start is negative, so there are no percentages until the bot's own is set
+  now = 1709251200
+  history = [{"trade_id": 1, "open_timestamp": (now - 7200) * 1000, "close_timestamp": (now - 3600) * 1000}]
+  history[0]["close_profit_abs"] = 50
+  state = {"balance": {"starting_capital": -26}, "status": [], "starting_balance": None}
+  off = dict.fromkeys(share.OPTS, False)
+  assert share.start_balance(state) == -26
+  assert share.bot_view(state, history, "x", off, now=now)["summary"]["all"] is None
+  state["starting_balance"] = 200
+  view = share.bot_view(state, history, "x", off, now=now)
+  assert view["summary"]["all"] == 25.0
+  assert 200.0 not in {float(number) for number in _numbers(view)}
+
+
+async def test_starting_balance_on_the_dashboard(tmp_path):
+  from nfiforge.app import create_app
+
+  config = _cfg("http://127.0.0.1:1", tmp_path)
+  config.bots.clear()
+  config.dashboard.enabled = True
+  app = create_app(config)
+  transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1))
+  async with (
+    app.router.lifespan_context(app),
+    httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as admin,
+  ):
+    await _signin(app, admin)
+
+    def synced():
+      bot = app.state.bots["Ui"]
+      bot.history = {1: {"trade_id": 1, "open_timestamp": 1000, "close_timestamp": 2000, "close_profit_abs": 50}}
+      bot._set("config", {"dry_run": False})
+      bot._set("balance", {"starting_capital": -26})
+      bot._set("trades", {})
+
+    body = {"name": "Ui", "url": "http://127.0.0.1:1", "username": "u", "password": "p", "starting_balance": ""}
+    assert (await admin.post("/api/manage/bots", json=body)).status_code == 200
+    synced()
+    page = {"title": "T", "sections": ["cards"], "bots": [{"bot": "Ui", "name": "A"}]}
+    preview = await admin.post("/api/manage/live?preview=true", json=page)
+    assert preview.status_code == 200, preview.text
+    assert "ranges" not in preview.json()["bots"][0]
+    stamp = {"X-Dashboard-Preview": preview.headers["x-dashboard-preview"]}
+    assert (await admin.post("/api/manage/live", json=page, headers=stamp)).status_code == 200
+    for bad in (-5, "abc", "inf"):
+      assert (await admin.put("/api/manage/bots/Ui", json=body | {"starting_balance": bad})).status_code == 422
+    # setting it keeps the page published, and it shows results after the next sync
+    assert (await admin.put("/api/manage/bots/Ui", json=body | {"starting_balance": 200})).status_code == 200
+    synced()
+    live = await admin.get("/api/live")
+    assert live.json()["bots"][0]["ranges"]["0"]["cards"]["return"] == 25.0
+    assert 200.0 not in {float(number) for number in _numbers(live.json())}
+    (row,) = (await admin.get("/api/manage/bots")).json()["bots"]
+    assert row["starting_balance"] == 200
+    # a save that doesn't mention it keeps it, an empty one clears it
+    del body["starting_balance"]
+    await admin.put("/api/manage/bots/Ui", json=body | {"username": "v"})
+    assert app.state.bots["Ui"].bot.starting_balance == 200
+    await admin.put("/api/manage/bots/Ui", json=body | {"starting_balance": ""})
+    assert app.state.bots["Ui"].bot.starting_balance is None

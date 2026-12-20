@@ -47,10 +47,15 @@ def _day(timestamp_ms: float) -> str:
   return datetime.fromtimestamp(timestamp_ms / 1000, UTC).strftime("%Y-%m-%d")
 
 
+def start_balance(state: dict) -> float:
+  # the bot's starting_balance setting, else what freqtrade reports
+  return _num(state.get("starting_balance")) or _num((state.get("balance") or {}).get("starting_capital"))
+
+
 def bot_view(state: dict, history: list[dict], label: str, options: dict, now: float | None = None) -> dict:
   # one bot, in percent of its account (starting capital plus what it closed before)
   now = now or time.time()
-  cap = _num((state.get("balance") or {}).get("starting_capital"))
+  cap = start_balance(state)
   closed = sorted(
     (trade for trade in history if trade.get("close_timestamp")), key=lambda trade: trade["close_timestamp"]
   )
