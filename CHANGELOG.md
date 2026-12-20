@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.4.0 (2026-12-20)
 
 - Enable `dashboard.enabled` (off by default) to preview and publish selected bots at `/live` with custom names, descriptions, themes and sections. The dashboard refreshes every minute from existing trade history and includes a profit calendar, performance charts and bot comparisons.
 - Publication changes are audited. Admins can delay results by up to 24 hours. Stale results are hidden after three minutes, and detected bot replacements suspend publication.
