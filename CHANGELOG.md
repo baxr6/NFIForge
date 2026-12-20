@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.4.2 (2026-12-20)
 
 - Help explains the public dashboard: turning it on, publishing, who can open it, and what to do when a bot shows no results.
 
