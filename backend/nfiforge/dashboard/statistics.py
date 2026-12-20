@@ -83,7 +83,9 @@ def sources(bots, settings):
   result = {}
   for item in settings["bots"]:
     name = item["bot"]
-    connector = bots[name]
+    connector = bots.get(name)
+    if connector is None:  # temporarily absent during a connector restart
+      continue
     state = connector.state
     if not state.get("config") or not state["updated"].get("trades"):
       continue

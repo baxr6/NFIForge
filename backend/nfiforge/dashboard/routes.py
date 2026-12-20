@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from nfiforge.auth import RateLimit, digest, new_secret
+from nfiforge.config import BotConfig
 from nfiforge.dashboard import statistics as public
 
 log = logging.getLogger(__name__)
@@ -27,6 +28,7 @@ class Publication:
     self.db = db
     self.bots = bots
     self.settings = db.dashboard()
+    self.restarting: set[str] = set()
     self.snapshot = b""
     self.refreshed = self.retry_at = self.expires = 0.0
     self.revision = new_secret()[0]
@@ -48,23 +50,51 @@ class Publication:
       self.check()
       yield
 
+  @contextmanager
+  def editing(self, old: BotConfig, new: BotConfig):
+    if not any(item["bot"] == old.name for item in self.settings["bots"]):
+      yield
+      return
+    if public.identity(old, {}) != public.identity(new, {}):
+      self.suspend(old.name, "connection changed")
+    if old.name != new.name:
+      items = [item | {"bot": new.name} if item["bot"] == old.name else item for item in self.settings["bots"]]
+      bindings = dict(self.settings.get("bindings", {}))
+      if old.name in bindings:
+        bindings[new.name] = bindings.pop(old.name)
+      self.save(self.settings | {"bots": items, "bindings": bindings})
+    else:
+      # Invalidate any in-flight calculation while the replacement verifies its reported identity.
+      self.invalidate(self.settings.copy())
+    self.restarting.add(new.name)
+    try:
+      yield
+    finally:
+      self.restarting.discard(new.name)
+      self.check()
+
   def remove(self, name: str) -> None:
     if any(item["bot"] == name for item in self.settings["bots"]):
       remaining = [item for item in self.settings["bots"] if item["bot"] != name]
       published = self.settings["enabled"]
-      self.save({**self.settings, "bots": remaining, "enabled": published and bool(remaining)})
+      bindings = dict(self.settings.get("bindings", {}))
+      bindings.pop(name, None)
+      self.save({**self.settings, "bots": remaining, "bindings": bindings, "enabled": published and bool(remaining)})
       if published:
         self.db.add_audit("system", "-", "remove bot from dashboard", name)
         self.check()
 
   def save(self, settings: dict) -> None:
     self.db.save_dashboard(settings)
+    self.invalidate(settings)
+
+  def invalidate(self, settings: dict) -> None:
     self.settings, self.snapshot, self.retry_at = settings, b"", 0.0
     self.revision = new_secret()[0]
 
   def suspend(self, name: str, reason: str) -> None:
     if self.settings["enabled"] and any(item["bot"] == name for item in self.settings["bots"]):
-      self.save({**self.settings, "enabled": False, "suspended": True})
+      self.save({**self.settings, "enabled": False, "suspended": True, "reason": f"{name}: {reason}"})
       self.db.add_audit("system", "-", "suspend dashboard", f"{name}: {reason}")
 
   def check(self) -> bool:
@@ -76,6 +106,8 @@ class Publication:
     ready = False
     for item in self.settings["bots"]:
       name = item["bot"]
+      if name in self.restarting:
+        continue
       connector = self.bots.get(name)
       binding = self.settings.get("bindings", {}).get(name)
       if not connector or not binding or not self.settings.get("sections"):
@@ -143,7 +175,7 @@ def router(live: Publication, no_store: dict) -> APIRouter:
   @api.delete("/api/manage/live")
   async def dashboard_unpublish(request: Request):
     request.state.audit_target = f"{len(live.settings['bots'])} bots"
-    live.save({**live.settings, "enabled": False, "suspended": False})
+    live.save({**live.settings, "enabled": False, "suspended": False, "reason": ""})
     return admin_settings()
 
   live_limit = RateLimit(limit=60, window=60)

@@ -21,9 +21,11 @@ publication. Enter an HTTPS URL ending in `/live` (HTTP is allowed on loopback),
 blank for the current host. Configure the public proxy separately.
 
 Publication is bound to each bot’s configured URL, username, container, reported name, exchange,
-trading mode and simulation flags. Editing a bot connection in the UI removes it from the selection.
+trading mode and simulation flags. Saving unchanged settings keeps the selection and publication.
+After a connector restart, results wait for identity verification and a successful history sync.
+A local rename preserves the public alias. Deleting a bot removes it from the selection.
 A changed identity, missing bot, detected database replacement or manual data reset suspends
-publication. Resolve any database warning and review the selection before publishing again.
+publication. Settings shows the reason. Resolve any database warning and review the selection before publishing again.
 Removing a bot suspends a comparison-only publication if fewer than two bots remain.
 At startup, verified bots can show results while others await their first sync. If one bot’s
 calculation fails, its results stay hidden until a successful refresh. Identity mismatches

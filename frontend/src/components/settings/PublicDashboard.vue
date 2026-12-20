@@ -17,7 +17,7 @@ const sections = ref(defaults)
 const dailyOutcomes = ref(false)
 const dailyHours = ref(false)
 const delay = ref(0)
-const suspended = ref(false)
+const suspension = ref("")
 let stamp = ""
 const entries = ref<Entry[]>([])
 const available = computed(() => Object.keys(live.bots).filter(bot => !entries.value.some(e => e.bot === bot)))
@@ -51,7 +51,7 @@ async function update(action: "load" | "preview" | "publish" | "remove") {
     else {
       publishedUrl.value = result.public_url || "/live"
       enabled.value = result.enabled
-      suspended.value = !!result.suspended
+      suspension.value = result.suspended ? result.reason || "Check the selected bots and sections." : ""
       preview.value = undefined
       if (action === "load") {
         publicUrl.value = result.public_url ?? ""
@@ -75,13 +75,13 @@ onMounted(() => update("load"))
 <template>
   <section class="panel p-4 text-sm">
     <div class="panel-title">Public dashboard</div>
-    <p class="text-xs text-dim my-2">Anyone can see the published names, descriptions and performance at /live. Balances, prices and orders stay private. Daily returns and counts can reveal the impact of a single close. Preview and publish to save changes. Editing a bot connection removes it from publication.</p>
+    <p class="text-xs text-dim my-2">Anyone can see the published names, descriptions and performance at /live. Balances, prices and orders stay private. Daily returns and counts can reveal the impact of a single close. Preview and publish to save changes. Changing a published bot’s identity suspends publication.</p>
     <div class="flex items-center gap-4 mb-3">
       <template v-if="enabled">
         <a :href="publishedUrl" target="_blank" rel="noopener noreferrer" class="underline">Open /live ↗</a>
         <button :disabled="busy" class="text-down" @click="update('remove')">Unpublish</button>
       </template>
-      <span v-else-if="suspended" class="text-warn">Publication suspended. Check bot connections, trading modes, database resets and section choices (comparison alone requires two bots), then preview and publish again.</span>
+      <span v-else-if="suspension" class="text-warn">Publication suspended. {{ suspension }}. Review the selection, preview and publish again.</span>
       <span v-else>Unpublished</span>
     </div>
     <form @submit.prevent="update('preview')">

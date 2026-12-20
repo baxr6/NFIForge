@@ -507,3 +507,65 @@ async def test_live_expiry_and_recovery(tmp_path, monkeypatch):
     now += 60
     app.state.bots["Fake"].state["updated"]["trades"] = now
     assert all("ranges" in b for b in (await client.get("/api/live")).json()["bots"])
+
+
+async def test_dashboard_bot_edits(tmp_path, monkeypatch):
+  from nfiforge.app import create_app
+  from nfiforge.connectors.freqtrade import BotConnector
+  from nfiforge.uibots import UiBots
+
+  cfg = _dashboard_config("http://127.0.0.1:18080", tmp_path)
+  old = cfg.bots.pop()
+  UiBots(tmp_path).save([old])
+  app = create_app(cfg)
+  info = {"dry_run": True, "exchange": "paper"}
+  path = "/api/manage/live"
+  edit = "/api/manage/bots/Other"
+  body = {"url": old.url, "username": old.username}
+
+  def synced(bot):
+    bot._set("config", info)
+    bot._set("balance", {"starting_capital": 100})
+    bot._set("trades", {})
+
+  async def start(bot):
+    # Drive the replacement's first sync explicitly.
+    pass
+
+  monkeypatch.setattr(BotConnector, "start", start)
+  async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+    await _signin(app, client)
+    original = app.state.bots["Other"]
+    synced(original)
+    settings = {"title": "Test", "sections": ["cards"], "bots": [{"bot": "Other", "name": "Atlas"}]}
+    preview = await client.post(path + "?preview=true", json=settings)
+    headers = {"X-Dashboard-Preview": preview.headers["x-dashboard-preview"]}
+    assert (await client.post(path, json=settings, headers=headers)).status_code == 200
+    first = await client.get("/api/live")
+    assert first.status_code == 200
+    assert (await client.put(edit, json=body)).status_code == 200
+    assert app.state.bots["Other"] is original
+    assert (await client.get("/api/live")).content == first.content
+
+    stop = original.stop
+
+    async def during_edit():
+      assert (await client.get("/api/live")).status_code == 503
+      await stop()
+
+    monkeypatch.setattr(original, "stop", during_edit)
+    for change in [{"trading": True}, {"password": "rotated"}, {"name": "Renamed"}]:
+      assert (await client.put(edit, json=body | change)).status_code == 200
+      assert (await client.get(path)).json()["enabled"]
+      assert (await client.get("/api/live")).status_code == 503
+      name = change.get("name", "Other")
+      synced(app.state.bots[name])
+      assert (await client.get("/api/live")).json()["bots"][0]["name"] == "Atlas"
+    edit = "/api/manage/bots/Renamed"
+    assert (await client.put(edit, json=body | {"username": "another"})).status_code == 200
+    assert (await client.get("/api/live")).status_code == 404
+    saved = (await client.get(path)).json()
+    assert saved["suspended"] and saved["reason"] == "Renamed: connection changed"
+    assert saved["bots"][0]["bot"] == "Renamed"
+    assert (await client.delete(edit)).status_code == 200
+    assert not (await client.get(path)).json()["bots"]

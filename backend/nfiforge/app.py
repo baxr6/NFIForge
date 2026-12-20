@@ -575,8 +575,6 @@ def create_app(config: AppConfig) -> FastAPI:
     hub.publish({"type": "state_diff", "bot": bot_config.name, "data": connector.state})
 
   async def _stop(name: str) -> None:
-    if live:
-      live.remove(name)
     connector = bots.pop(name, None)
     if connector:
       await connector.stop()
@@ -632,9 +630,12 @@ def create_app(config: AppConfig) -> FastAPI:
     bot_config = _new_cfg(body, old)  # empty password keeps the old one
     if bot_config.name != name and (bot_config.name in bots or bot_config.name in from_config):
       raise HTTPException(409, f"a bot called {bot_config.name} already exists")
+    if old == bot_config and name in bots:
+      return {"name": name}
     ui_bots.save([bot_config if ui_bot.name == name else ui_bot for ui_bot in ui_bots.load()])
-    await _stop(name)
-    await _start(bot_config)
+    with live.editing(old, bot_config) if live else contextlib.nullcontext():
+      await _stop(name)
+      await _start(bot_config)
     return {"name": bot_config.name}
 
   @app.delete("/api/manage/bots/{name}")
@@ -642,6 +643,8 @@ def create_app(config: AppConfig) -> FastAPI:
     _guard(request)
     _ui_cfg(name)
     ui_bots.save([ui_bot for ui_bot in ui_bots.load() if ui_bot.name != name])
+    if live:
+      live.remove(name)
     await _stop(name)
     return {"removed": name}
 
