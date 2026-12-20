@@ -9,10 +9,11 @@ rm -rf "$out" && mkdir -p "$out"
 cp -r docs/. "$out/"
 cp frontend/public/favicon.png frontend/public/logo.png "$out/"
 
-# home page: the README, with links that point into docs/ made relative to the site
+# home page: the README, with links that point into docs/ made relative to the site and deploy/ links sent to GitHub
 sed -e 's#](docs/#](#g' \
     -e 's#src="docs/#src="#g' \
     -e 's#](CHANGELOG.md)#](changelog.md)#g' \
+    -e 's#](deploy/#](https://github.com/baxr6/NFIForge/blob/main/deploy/#g' \
     -e 's#^<details>$#<details markdown="1">#' \
     README.md > "$out/index.md"
 
