@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Help explains the public dashboard: turning it on, publishing, who can open it, and what to do when a bot shows no results.
+
 ## 1.4.1 (2026-12-20)
 
 - A bot can have a **starting balance** (Manage Bots, or `starting_balance:` under the bot in config.yaml): the public dashboard and share links work their percentages out from it. Before, they showed no results when freqtrade's own figure was zero or negative, which happens after profits are withdrawn. The preview now says when a bot has no usable starting balance.
