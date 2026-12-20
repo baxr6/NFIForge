@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- With freqtrade 2026.9 or older, NFI's trade data (the trade view, and `grind_1` of `system_v4_1` trades) no longer stays missing until a restart after the bot had no open trades for a moment.
+
 ## 1.3.9 (2026-12-20)
 
 - The trade view lists NFI's **grind buys**: level, coins, price, profit, and the reason NFI bought (its `g0` to `g27` entry conditions). NFI only writes the reason to the bot's log, so NFIForge keeps it from there as it reads it. A – means no reason was seen: an add by hand, or a buy from before this version.

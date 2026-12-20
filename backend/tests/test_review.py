@@ -158,6 +158,34 @@ def test_snapshot_carries_kept_events(fake, tmp_path):
     assert snapshot["type"] == "snapshot" and snapshot["events"]["Fake"][-1]["type"] == "exit_fill"
 
 
+async def test_custom_data_404_without_trades_keeps_asking(monkeypatch):
+  # freqtrade <= 2026.9 answers 404 when no open trade has custom data; only a missing endpoint ends the poll
+  import httpx
+  from nfiforge.connectors import freqtrade
+
+  connector = _connector("http://127.0.0.1:1")
+  path = "/trades/open/custom-data"
+  data = [{"trade_id": 1, "custom_data": []}]
+  answers = iter(["No open trades found.", data, "No custom-data found for any open trades.", "Not Found"])
+
+  async def get(_path):
+    answer = next(answers)
+    if answer is data:
+      return data
+    request = httpx.Request("GET", "http://t" + path)
+    response = httpx.Response(404, request=request, json={"detail": answer})
+    raise httpx.HTTPStatusError("404", request=request, response=response)
+
+  async def sleep(_seconds):
+    pass
+
+  monkeypatch.setattr(connector.client, "get", get)
+  monkeypatch.setattr(freqtrade.asyncio, "sleep", sleep)
+  await connector._poll_loop("custom_data", path, 30)
+  assert next(answers, None) is None  # all four were asked for, then it stopped
+  assert connector.state["custom_data"] == data and connector.state["error"] is None
+
+
 def test_closed_trade_wakes_history(fake):
   # an open trade leaving /status reads the closes now, not at the next minute
   _, url, _ = fake
