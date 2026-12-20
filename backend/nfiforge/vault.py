@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import os
+import stat
 from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
@@ -28,10 +29,17 @@ def _b64decode(text: str) -> bytes:
   return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def _key(create: bool = False) -> bytes | None:
+def _key(create: bool = False, *, private: bool = False) -> bytes | None:
+  if private and os.name != "posix":
+    raise VaultError("cannot verify owner-only key permissions")
   path = key_path()
   try:
-    key = _b64decode(path.read_text().strip())
+    with path.open() as source:
+      if private:
+        info = os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or info.st_uid != os.geteuid():
+          raise VaultError("share recovery requires an owner-only vault key")
+      key = _b64decode(source.read().strip())
   except FileNotFoundError:
     if not create:
       return None
@@ -59,8 +67,8 @@ def can_encrypt() -> bool:
   return _key(create=True) is not None
 
 
-def encrypt(plain: str) -> str:
-  key = _key(create=True)
+def encrypt(plain: str, *, private: bool = False) -> str:
+  key = _key(create=True, private=private)
   if key is None:
     raise VaultError(f"no key file at {key_path()} and it can't be made there")
   nonce = os.urandom(12)
@@ -68,11 +76,11 @@ def encrypt(plain: str) -> str:
   return PREFIX + base64.urlsafe_b64encode(sealed).decode().rstrip("=")
 
 
-def decrypt(value: str) -> str:
+def decrypt(value: str, *, private: bool = False) -> str:
   # plain values pass through unchanged
   if not encrypted(value):
     return value
-  key = _key()
+  key = _key(private=private)
   if key is None:
     raise VaultError(f"the password is encrypted but the key file {key_path()} is missing")
   try:

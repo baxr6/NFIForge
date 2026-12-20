@@ -158,6 +158,13 @@ async def test_share_links(fake, tmp_path, key_file):
     key_file.unlink()
     assert (await admin.post(retrieve, json={})).status_code == 409
     key_file.write_bytes(key)
+    key_file.chmod(0o640)
+    assert (await admin.post(retrieve, json={})).status_code == 409
+    unsafe = (await admin.post("/api/manage/shares", json=body)).json()
+    assert not unsafe["recoverable"] and unsafe["code"] not in str(app.state.db.shares())
+    assert (await admin.delete(f"/api/manage/shares/{unsafe['id']}")).status_code == 200
+    key_file.chmod(0o600)
+    assert (await admin.post(retrieve, json={})).json()["path"] == made["path"]
 
     # opening it: no account needed, only the shared bot, no amounts anywhere, not cached
     response = await anon.get(f"/api/share/{code}")
@@ -201,12 +208,52 @@ async def test_share_links(fake, tmp_path, key_file):
     async with viewer:
       await _signin(app, viewer, role="viewer", name="pv")
       assert (await viewer.post(retrieve, json={})).status_code == 403
+      events = [e for e in app.state.db.audit() if e["action"] == "retrieve share link"]
+      assert {200, 401, 403, 404, 409} <= {e["status"] for e in events}
+      assert any(e["user"] == "pv" and e["status"] == 403 for e in events)
+      assert code not in str(events) and all(e["target"].isdigit() for e in events)
       user_id = app.state.db.user_by_name("pv")["id"]
       app.state.db.update_user(user_id, access=clean_access({"bots": ["Other"], "percent": True}))
       view = (await viewer.get("/api/view")).json()
       assert [bot["name"] for bot in view["bots"]] == ["Other"]
       assert (await viewer.get("/api/bots/Other/state")).status_code == 403
       _no_amounts(view, app.state.bots["Other"].state, list(app.state.bots["Other"].history.values()))
+
+
+async def test_recovery_limit_and_share_headers(tmp_path, monkeypatch):
+  from nfiforge.app import create_app
+
+  web = tmp_path / "web"
+  (web / "assets").mkdir(parents=True)
+  (web / "index.html").write_text("share page")
+  monkeypatch.setenv("NFIFORGE_WEB", str(web))
+  cfg = _cfg("http://127.0.0.1:1", tmp_path)
+  cfg.bots.clear()
+  app = create_app(cfg)
+  transport = httpx.ASGITransport(app=app)
+  async with (
+    app.router.lifespan_context(app),
+    httpx.AsyncClient(transport=transport, base_url="http://t") as admin,
+    httpx.AsyncClient(transport=transport, base_url="http://t") as other,
+  ):
+    page = await admin.get("/s/example")
+    assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
+    assert page.headers["referrer-policy"] == "no-referrer"
+    assert page.headers["x-robots-tag"] == "noindex, nofollow"
+
+    await _signin(app, admin)
+    await _signin(app, other, name="second")
+    path = "/api/manage/shares/42/link"
+    for _ in range(10):
+      assert (await admin.post(path, json={})).status_code == 404
+    blocked = await admin.post(path, json={})
+    assert blocked.status_code == 429 and 0 < int(blocked.headers["retry-after"]) <= 60
+    assert blocked.headers["cache-control"] == "no-store"
+    assert (await other.post(path, json={})).status_code == 404
+    assert (await other.post("/api/manage/shares/invalid-text/link", json={})).status_code == 422
+    events = app.state.db.audit()
+    assert "invalid-text" not in str(events)
+    assert any(e["action"] == "retrieve share link" and e["status"] == 429 and e["target"] == "42" for e in events)
 
 
 async def test_share_rate_limit(fake, tmp_path):
