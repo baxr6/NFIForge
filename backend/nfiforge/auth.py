@@ -90,13 +90,20 @@ class RateLimit:
       self.fails.popitem(last=False)
     fails = self.fails.get(key)
     if fails is None:
-      return 1 if len(self.fails) >= self.capacity else 0
+      if len(self.fails) >= self.capacity:
+        for address, attempts in self.fails.items():
+          if len(attempts) < self.limit or attempts[0] <= now - self.window:
+            del self.fails[address]
+            break
+        else:
+          return 1
+      return 0
     while fails[0] <= now - self.window:
       fails.popleft()
     return (fails[0] + self.window - now) if len(fails) >= self.limit else 0
 
   def fail(self, key: str) -> None:
-    if key not in self.fails and len(self.fails) >= self.capacity:
+    if key not in self.fails and len(self.fails) >= self.capacity and self.blocked(key):
       return
     self.fails.setdefault(key, deque(maxlen=self.limit)).append(time.monotonic())
     self.fails.move_to_end(key)

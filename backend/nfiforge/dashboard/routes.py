@@ -178,7 +178,8 @@ def router(live: Publication, no_store: dict) -> APIRouter:
     live.save({**live.settings, "enabled": False, "suspended": False, "reason": ""})
     return admin_settings()
 
-  live_limit = RateLimit(limit=60, window=60)
+  # A bridge or proxy can present many viewers as one client of the cached snapshot.
+  live_limit = RateLimit(limit=600, window=60)
 
   async def rebuild(settings):
     try:

@@ -373,11 +373,25 @@ def test_limiter_bounds(monkeypatch):
   clock = [100]
   monkeypatch.setattr(auth.time, "monotonic", lambda: clock[0])
   limit = auth.RateLimit(limit=2, window=10, capacity=2)
-  for who in ("a", "b", "a", "c"):
+  for who in ("a", "a", "b"):
     limit.fail(who)
-  assert len(limit.fails) == 2 and limit.blocked("c") and limit.blocked("a") == 10
+  assert not limit.blocked("c")
+  limit.fail("c")
+  assert list(limit.fails) == ["a", "c"] and limit.blocked("a") == 10
+  limit.fail("c")
+  assert limit.blocked("d")
+  limit.fail("d")
+  assert list(limit.fails) == ["a", "c"]
   clock[0] += 11
   assert not limit.blocked("d") and not limit.fails
+
+  # Only the first of A's two failures expires. Its newer failure must not keep it locked.
+  limit.fail("a")
+  clock[0] += 5
+  for who in ("a", "b", "b"):
+    limit.fail(who)
+  clock[0] += 5
+  assert not limit.blocked("c") and list(limit.fails) == ["b"]
 
 
 async def test_publication_guard(tmp_path, monkeypatch):
@@ -434,7 +448,7 @@ async def test_publication_guard(tmp_path, monkeypatch):
     assert all(r.status_code == 404 for r in await requests)
     assert len(calls) == 1 and calls[0] != threading.get_ident()
     assert not db.dashboard()["enabled"]
-    for _ in range(57):
+    for _ in range(600 - 3):
       assert (await client.get("/api/live")).status_code == 404
     limited = await client.get("/api/live")
     assert limited.status_code == 429 and int(limited.headers["retry-after"]) > 0

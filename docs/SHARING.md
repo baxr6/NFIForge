@@ -86,6 +86,28 @@ from that CDN’s verified proxy addresses. The example limits reads per IP and 
 Verify that the page and snapshot load over HTTPS, and that `/settings`, `/api/manage/live` and
 `/ws` return 404 on the public hostname. Keep public and admin sessions on separate hostnames.
 
+### Docker and client addresses
+
+The dashboard allows 600 reads per minute per client address. Visitors refresh once a minute
+and share the same cached calculation. Sign-in and share links keep their existing limits.
+A proxy that hides client addresses can put all visitors in one bucket. Keep the per-client
+limit at the public nginx edge and configure the API to trust only the immediate proxy.
+
+- **Host network** — With `network_mode: host` as in `docker-compose.example.yml` and nginx
+  on the host, use `host: 127.0.0.1`, `proxy_pass http://127.0.0.1:8880/api/live` and
+  `FORWARDED_ALLOW_IPS=127.0.0.1` in the NFIForge container.
+- **Bridge network, nginx on the host** — Set `host: 0.0.0.0` inside the container and publish
+  only `127.0.0.1:8880:8880`. Use the same nginx upstream. Check the source address seen by
+  Uvicorn. Docker may translate it to the bridge gateway. Trust that exact gateway address
+  only if all traffic from it comes from trusted proxies.
+- **Both in Docker** — Put nginx and NFIForge on a private network, publish only nginx's
+  web ports and point the live proxy at `http://nfiforge:8880/api/live`. Set
+  `FORWARDED_ALLOW_IPS` to nginx's stable private IP in the NFIForge container.
+
+Keep nginx's replacement of `X-Forwarded-For` with the direct client IP. Avoid wildcard trust.
+Check that requests from two different networks show distinct client addresses in the API
+access log. For 429 responses, check the edge limit and the API's `Retry-After` header.
+
 ## Share link design notes
 
 Three additions, taken from what nfi-desk offers: a share link that shows results without amounts, per-user access
