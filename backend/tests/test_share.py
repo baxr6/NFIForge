@@ -123,7 +123,7 @@ def test_clean():
       share.clean(bad, ["A", "B"])
 
 
-async def test_share_links(fake, tmp_path):
+async def test_share_links(fake, tmp_path, key_file):
   _, url, _ = fake
   from nfiforge.app import create_app
 
@@ -148,6 +148,17 @@ async def test_share_links(fake, tmp_path):
     listed = (await admin.get("/api/manage/shares")).json()
     assert listed[0]["name"] == "friends" and "code" not in listed[0] and listed[0]["expires"]
 
+    retrieve = f"/api/manage/shares/{made['id']}/link"
+    assert listed[0]["recoverable"] and code not in str(listed) and "enc:" not in str(listed)
+    assert code not in str(app.state.db.shares())
+    assert (await anon.post(retrieve, json={})).status_code == 401
+    recovered = await admin.post(retrieve, json={})
+    assert recovered.json() == {"path": made["path"]} and recovered.headers["cache-control"] == "no-store"
+    key = key_file.read_bytes()
+    key_file.unlink()
+    assert (await admin.post(retrieve, json={})).status_code == 409
+    key_file.write_bytes(key)
+
     # opening it: no account needed, only the shared bot, no amounts anywhere, not cached
     response = await anon.get(f"/api/share/{code}")
     assert (
@@ -168,13 +179,28 @@ async def test_share_links(fake, tmp_path):
     assert (await anon.get("/api/share/" + "x" * 43)).status_code == 404
     assert (await admin.delete(f"/api/manage/shares/{made['id']}")).status_code == 200
     assert (await anon.get(f"/api/share/{code}")).status_code == 404
-    # expired
+    assert (await admin.post(retrieve, json={})).status_code == 404
+    # Without a usable vault, creation still works and leaves the same null field as legacy links.
+    key_file.write_text("invalid")
+    once = (await admin.post("/api/manage/shares", json=body)).json()
+    key_file.write_bytes(key)
+    assert not once["recoverable"] and once["code"] not in str(app.state.db.shares())
+    assert (await anon.get("/api/share/" + once["code"])).status_code == 200
+    legacy = once["id"]
+    assert not (await admin.get("/api/manage/shares")).json()[0]["recoverable"]
+    assert (await admin.post(f"/api/manage/shares/{legacy}/link", json={})).status_code == 404
+    fresh = (await admin.post("/api/manage/shares", json=body)).json()
+    retrieve = f"/api/manage/shares/{fresh['id']}/link"
     app.state.db._query("UPDATE shares SET expires = 1", write=True)
+
+    assert (await admin.post(retrieve, json={})).status_code == 404
+    assert (await anon.get("/api/share/" + fresh["code"])).status_code == 404
 
     # percent-only viewer: /api/view for their bots, nothing else
     viewer = httpx.AsyncClient(transport=transport, base_url="http://t")
     async with viewer:
       await _signin(app, viewer, role="viewer", name="pv")
+      assert (await viewer.post(retrieve, json={})).status_code == 403
       user_id = app.state.db.user_by_name("pv")["id"]
       app.state.db.update_user(user_id, access=clean_access({"bots": ["Other"], "percent": True}))
       view = (await viewer.get("/api/view")).json()

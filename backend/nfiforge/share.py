@@ -162,8 +162,8 @@ def view(bots: dict[str, Any], names: list[str], options: dict, title: str = "")
 
 
 def row(record: tuple) -> dict:
-  # a stored share link, as the admin's list shows it (never the code: only its hash is kept)
-  share_id, _code, name, bots, options, created, expires, last_seen, opens = record
+  # a stored share link, as the admin's list shows it (never return either secret field)
+  share_id, _code, name, bots, options, created, expires, last_seen, opens, sealed = record
   return {
     "id": share_id,
     "name": name,
@@ -173,4 +173,5 @@ def row(record: tuple) -> dict:
     "expires": expires,
     "last_seen": last_seen,
     "opens": opens,
+    "recoverable": bool(sealed),
   }

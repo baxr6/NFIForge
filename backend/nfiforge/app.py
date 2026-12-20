@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from nfiforge import __version__, share, updates
+from nfiforge import __version__, share, updates, vault
 from nfiforge.access import Access
 from nfiforge.access import clean as clean_access
 from nfiforge.alerts import Notifier
@@ -260,6 +260,7 @@ def create_app(config: AppConfig) -> FastAPI:
     "POST /api/manage/live": "publish dashboard",
     "DELETE /api/manage/live": "unpublish dashboard",
     "POST /api/manage/shares": "make share link",
+    "POST /api/manage/shares/{share_id}/link": "retrieve share link",
     "DELETE /api/manage/shares/{share_id}": "revoke share link",
     "PUT /api/settings": "change settings",
     "POST /api/update": "update NFIForge",
@@ -992,9 +993,27 @@ def create_app(config: AppConfig) -> FastAPI:
       raise HTTPException(422, str(e)) from e
     code, code_hash = new_secret()
     expires = time.time() + cleaned["days"] * 86400 if cleaned["days"] else None
-    share_id = db.add_share(code_hash, cleaned["name"], cleaned["bots"], cleaned["opts"], expires)
-    # the only time the code is shown: the link can't be read back later, only revoked
-    return {"id": share_id, "code": code, "path": f"/s/{code}"}
+    try:
+      sealed = vault.encrypt(code)
+    except (vault.VaultError, OSError):
+      sealed = None  # preserve one-time creation on installs without a writable key
+    share_id = db.add_share(code_hash, cleaned["name"], cleaned["bots"], cleaned["opts"], expires, sealed)
+    return JSONResponse(
+      {"id": share_id, "code": code, "path": f"/s/{code}", "recoverable": bool(sealed)}, headers=NO_STORE
+    )
+
+  @app.post("/api/manage/shares/{share_id}/link")
+  async def shares_link(share_id: int):
+    secret = db.active_share_secret(share_id)
+    if not secret or not vault.encrypted(secret[1]):
+      raise HTTPException(404, "Link unavailable or expired", headers=NO_STORE)
+    try:
+      code = vault.decrypt(secret[1])
+    except vault.VaultError:
+      raise HTTPException(409, "Cannot recover link. Check the vault key.", headers=NO_STORE) from None
+    if digest(code) != secret[0]:
+      raise HTTPException(409, "Cannot verify link", headers=NO_STORE)
+    return JSONResponse({"path": f"/s/{code}"}, headers=NO_STORE)
 
   @app.delete("/api/manage/shares/{share_id}")
   async def shares_drop(share_id: int):

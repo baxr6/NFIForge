@@ -36,5 +36,5 @@ Only the latest release gets fixes. Update with `./install.sh --update` (Docker)
   audit log admins can read in Settings, with who and from which address. Request bodies, and so passwords, are never
   recorded.
 - Share links are the only pages that open without an account. Their answer is built from percentages, counts and
-  times only (a test fails on any amount), the code is 256 random bits of which only a hash is stored, and each
-  address gets 60 requests a minute.
+  times only. The server checks a hash of the 256-bit code and, when the vault is available, stores an encrypted
+  copy so admins can retrieve the link. Each address gets 60 requests a minute.

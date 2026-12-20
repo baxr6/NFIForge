@@ -82,6 +82,10 @@ def main() -> None:
       )
     socks.append(sock)
   server = uvicorn.Server(uvicorn.Config(create_app(config), log_level=args.log_level, workers=1))
+  # Public share URLs contain bearer codes.
+  logging.getLogger("uvicorn.access").addFilter(
+    lambda record: not any(path in record.getMessage() for path in ("/s/", "/api/share/"))
+  )
   server.run(sockets=socks)
   if not server.started:
     sys.exit(1)

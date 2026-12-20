@@ -74,9 +74,9 @@ The server checks this on every request; changes apply straight away (an open pa
 **Share links** (Settings → Share links, admins): a page anyone with the link can open without an account, showing
 the chosen bots' results in percent only: profit % today / 7 d / 30 d / all, open trades now, win rate, profit
 factor, deepest drawdown, slots, a growth line from 100 and a daily calendar; optionally the open trades, the last 50
-closed trades, entry tags / exit reasons and the bot names. No balances, stake, amounts or prices. The link is shown
-once when made (only a hash is kept), can expire, and can be revoked at once; the list shows how often each was
-opened. NFIForge has to be reachable for the people you send it to (a reverse proxy or tunnel); it opens nothing by
+closed trades, entry tags / exit reasons and the bot names. No balances, stake, amounts or prices. Admins can copy or open an active link
+from its row if it was saved with the vault. Older links and links created without a vault key still work but
+cannot be retrieved. The list shows expiry and visits. Revoke stops access immediately. NFIForge has to be reachable for the people you send it to (a reverse proxy or tunnel); it opens nothing by
 itself.
 
 **Public dashboard** (admins, off by default): one page at `/live` with the results of the bots you pick: profit

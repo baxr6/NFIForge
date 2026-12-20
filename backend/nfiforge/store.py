@@ -52,7 +52,7 @@ class Store:
     " ts REAL, PRIMARY KEY (bot, trade_id, open_ms))",
     # what a viewer may see (access.py); empty = everything
     "ALTER TABLE users ADD COLUMN access TEXT",
-    # share links (share.py): only a hash of the code is kept
+    # share links (share.py): the code column holds a hash
     "CREATE TABLE shares (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT, bots TEXT, opts TEXT,"
     " created REAL, expires REAL, last_seen REAL, opens INTEGER DEFAULT 0)",
     # audit log: who changed what, from where (never a request body, so no passwords)
@@ -61,6 +61,7 @@ class Store:
     # why nfi made each grind buy (its "g10" entry condition): only ever in the bot's log, so kept as it's read
     "CREATE TABLE grind_reasons (bot TEXT, pair TEXT, ts REAL, level TEXT, reason TEXT,"
     " PRIMARY KEY (bot, pair, ts, level))",
+    "ALTER TABLE shares ADD COLUMN sealed_code TEXT",
   ]
   AUDIT_COLS = ("id", "ts", "user", "ip", "action", "target", "status", "count")
   SERVER_DAYS = 30
@@ -353,12 +354,14 @@ class Store:
   def save_dashboard(self, config: dict) -> None:
     self._query("INSERT OR REPLACE INTO meta VALUES ('dashboard', ?)", (json.dumps(config),), write=True)
 
-  def add_share(self, code_hash: str, name: str, bots: list[str], options: dict, expires: float | None) -> int:
+  def add_share(
+    self, code_hash: str, name: str, bots: list[str], options: dict, expires: float | None, sealed: str | None
+  ) -> int:
     connection = self._connect()
     try:
       cursor = connection.execute(
-        "INSERT INTO shares (code, name, bots, opts, created, expires) VALUES (?, ?, ?, ?, ?, ?)",
-        (code_hash, name, json.dumps(bots), json.dumps(options), time.time(), expires),
+        "INSERT INTO shares (code, name, bots, opts, created, expires, sealed_code) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (code_hash, name, json.dumps(bots), json.dumps(options), time.time(), expires, sealed),
       )
       connection.commit()
       return int(cursor.lastrowid)
@@ -367,6 +370,13 @@ class Store:
 
   def shares(self) -> list[tuple]:
     return self._query("SELECT * FROM shares ORDER BY id DESC")
+
+  def active_share_secret(self, share_id: int) -> tuple | None:
+    rows = self._query(
+      "SELECT code, sealed_code FROM shares WHERE id = ? AND (expires IS NULL OR expires > ?)",
+      (share_id, time.time()),
+    )
+    return rows[0] if rows else None
 
   def share_by_code(self, code_hash: str) -> tuple | None:
     # a link that is still valid; counts the visit

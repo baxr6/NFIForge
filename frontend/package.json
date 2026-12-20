@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
-    "test:live": "playwright test tests/live.spec.ts",
+    "test:live": "playwright test tests/live.spec.ts tests/shares.spec.ts",
     "preview": "vite preview"
   },
   "dependencies": {
