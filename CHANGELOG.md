@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Sharing: admins can copy or open a saved share link again from Settings, with **Copy link** and **Open in new tab** next to Revoke. New links keep a copy of their code encrypted with the bot password key, so this only works when that key is readable by NFIForge alone (mode 600). Links made before this, or while the key is readable by others, still work but stay one-time: save them when made.
+
 ## 1.4.4 (2026-12-21)
 
 - Security: the server log no longer shows share link codes. Before, every visit to a share link wrote its full address, code included, to NFIForge's log (`journalctl` or `docker logs`), so anyone who could read the log could open the link. If you have share links, revoke them and make new ones.
