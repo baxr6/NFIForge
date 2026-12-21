@@ -8,6 +8,7 @@ import json
 import logging
 import math
 import os
+import re
 import socket
 import struct
 import time
@@ -22,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from nfiforge import __version__, share, updates
+from nfiforge import __version__, share, updates, vault
 from nfiforge.access import Access
 from nfiforge.access import clean as clean_access
 from nfiforge.alerts import Notifier
@@ -234,6 +235,8 @@ def create_app(config: AppConfig) -> FastAPI:
   # one is made with `./install.sh --add-user` (no web setup screen anyone on the network could reach first)
   # ===========================================================================
   limiter = RateLimit()
+  denied_recovery = RateLimit(limit=1, window=60)
+  recovery_action = "retrieve share link"
   PUBLIC = ("/api/live", "/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/pair")
   SHARED = "/api/share/"  # share links: no account, percent-only answer (share.py)
   ADMIN_PREFIXES = ("/api/manage/", "/api/users", "/api/trade/", "/api/update", "/api/audit")
@@ -260,6 +263,7 @@ def create_app(config: AppConfig) -> FastAPI:
     "POST /api/manage/live": "publish dashboard",
     "DELETE /api/manage/live": "unpublish dashboard",
     "POST /api/manage/shares": "make share link",
+    "POST /api/manage/shares/{share_id}/link": recovery_action,
     "DELETE /api/manage/shares/{share_id}": "revoke share link",
     "PUT /api/settings": "change settings",
     "POST /api/update": "update NFIForge",
@@ -279,6 +283,8 @@ def create_app(config: AppConfig) -> FastAPI:
     params = request.scope.get("path_params") or {}
     action = getattr(state, "audit_action", None) or AUDIT_NAMES.get(f"{request.method} {template}")
     action = action or f"{request.method.lower()} {template.removeprefix('/api/')}"
+    if action == recovery_action and not re.fullmatch(r"[0-9]{1,19}", str(params.get("share_id", ""))):
+      params = {}  # never log arbitrary path text from a failed validation
     target = getattr(state, "audit_target", None) or ", ".join(str(value) for value in params.values())
     ip = request.client.host if request.client else "?"
     await asyncio.to_thread(db.add_audit, who, ip, action, target[:200], response.status_code)
@@ -289,6 +295,16 @@ def create_app(config: AppConfig) -> FastAPI:
     path = request.url.path
     if path.startswith("/api/") and path not in PUBLIC and not path.startswith(SHARED):
       user = await asyncio.to_thread(_session_user, request.cookies.get(COOKIE))
+      if (not user or user["role"] != "admin") and request.method == "POST":
+        match = re.fullmatch(r"/api/manage/shares/([0-9]{1,19})/link/?", path)
+        if match:
+          # Auth runs before the route audit. Bound writes from unauthenticated clients.
+          ip = request.client.host if request.client else "?"
+          who = user["username"] if user else "?"
+          bucket = f"{ip}:{who}"
+          if not denied_recovery.blocked(bucket):
+            denied_recovery.fail(bucket)
+            await asyncio.to_thread(db.add_audit, who, ip, recovery_action, match[1], 403 if user else 401)
       if not user:
         return JSONResponse({"detail": "sign in first"}, status_code=401)
       admin_only = path.startswith(ADMIN_PREFIXES) or (path == "/api/settings" and request.method != "GET")
@@ -317,6 +333,8 @@ def create_app(config: AppConfig) -> FastAPI:
     response = await call_next(request)
     for key, value in SECURITY_HEADERS.items():
       response.headers.setdefault(key, value)
+    if request.url.path.startswith("/s/"):
+      response.headers.update(NO_STORE)
     if request.url.path in ("/live", "/live/"):
       response.headers.update(
         {
@@ -977,6 +995,7 @@ def create_app(config: AppConfig) -> FastAPI:
   # SHARING: results in percent only (share.py). share links for anyone with the code, made by admins under
   # /api/manage/; /api/view is the same page for percent-only viewers
   # ===========================================================================
+  recovery_limit = RateLimit(limit=10, window=60)
   share_limit = RateLimit(limit=60, window=60)  # requests per address per minute on share links
 
   @app.get("/api/manage/shares")
@@ -992,9 +1011,33 @@ def create_app(config: AppConfig) -> FastAPI:
       raise HTTPException(422, str(e)) from e
     code, code_hash = new_secret()
     expires = time.time() + cleaned["days"] * 86400 if cleaned["days"] else None
-    share_id = db.add_share(code_hash, cleaned["name"], cleaned["bots"], cleaned["opts"], expires)
-    # the only time the code is shown: the link can't be read back later, only revoked
-    return {"id": share_id, "code": code, "path": f"/s/{code}"}
+    try:
+      sealed = vault.encrypt(code, private=True)
+    except (vault.VaultError, OSError):
+      sealed = None  # preserve one-time creation on installs without a writable key
+    share_id = db.add_share(code_hash, cleaned["name"], cleaned["bots"], cleaned["opts"], expires, sealed)
+    return JSONResponse(
+      {"id": share_id, "code": code, "path": f"/s/{code}", "recoverable": bool(sealed)}, headers=NO_STORE
+    )
+
+  @app.post("/api/manage/shares/{share_id}/link")
+  async def shares_link(share_id: int, request: Request):
+    admin = str(request.state.user["id"])
+    if wait := recovery_limit.blocked(admin):
+      raise HTTPException(
+        429, "Too many link requests. Try again shortly.", headers={**NO_STORE, "Retry-After": str(math.ceil(wait))}
+      )
+    recovery_limit.fail(admin)
+    secret = db.active_share_secret(share_id) if 0 < share_id < 2**63 else None
+    if not secret or not vault.encrypted(secret[1]):
+      raise HTTPException(404, "Link unavailable or expired", headers=NO_STORE)
+    try:
+      code = vault.decrypt(secret[1], private=True)
+    except vault.VaultError:
+      raise HTTPException(409, "Cannot recover link. Check the vault key.", headers=NO_STORE) from None
+    if digest(code) != secret[0]:
+      raise HTTPException(409, "Cannot verify link", headers=NO_STORE)
+    return JSONResponse({"path": f"/s/{code}"}, headers=NO_STORE)
 
   @app.delete("/api/manage/shares/{share_id}")
   async def shares_drop(share_id: int):

@@ -42,6 +42,8 @@ make_key() {
   (umask 077 && head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$DIR/secret.key")
   # the container runs as uid 1000
   chown 1000:1000 "$DIR/secret.key" 2>/dev/null \
+    || docker run --rm --entrypoint python -v "$DIR/secret.key:$KEY_IN:ro" "$IMAGE" -c \
+      'import os,sys; sys.exit(not os.access(sys.argv[1], os.R_OK))' "$KEY_IN" \
     || { chmod 644 "$DIR/secret.key"; warn "$DIR/secret.key is readable by every user here (couldn't give it to uid 1000)"; }
   ok "made $DIR/secret.key: it unlocks the bot passwords, back it up on its own (it isn't in backups/)"
 }

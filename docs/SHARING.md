@@ -132,14 +132,40 @@ until an admin changes it.
 A read-only page anyone with the link can open, without an account. It shows **percentages only**: no balances, stake,
 amounts, prices or profit in USDT, so nothing on it can be used to work out the account size.
 
-**Making a link** (Settings → Sharing, admins only)
+**Making a link** (Settings → Share links, admins only)
 
 - Name (for the admin's list), the bots it shows, an optional expiry date.
 - What it shows (switches): open positions, recent closed trades, entry tags and exit reasons, bot names. With bot
   names off the bots show as "Bot 1", "Bot 2".
-- The address is `/s/<code>`: 32 random bytes, shown once on creation (only a hash is kept, like sessions). Lost
-  it? Make a new one.
-- The list shows each link's bots, expiry, when it was last opened and how many times. Revoke stops it at once.
+- Use **Copy link** or **Open in new tab** next to Revoke to retrieve an active link, even after leaving Settings.
+  The address uses the site you are visiting, so open Settings on the hostname your recipients can reach.
+  If the browser blocks clipboard access, select the displayed URL and copy it manually.
+- The address is `/s/<code>` with 32 random bytes. The server validates a hash. For new links it also saves a
+  copy encrypted with the bot password vault key when its permissions can be verified. Any admin can retrieve
+  these links. Keep the key separate from database backups. Anyone with both can read the links. Exclude `/s/` and `/api/share/` from proxy logs.
+- Older links and links made without an available vault are still valid until expiry or revocation. Their codes
+  cannot be retrieved. Save one-time links when created or make a replacement if lost. If the vault key changes,
+  restore the original key to retrieve encrypted links. Copying does not count as a visit.
+- Copy and Open share a limit of 10 retrieval attempts per administrator in 60 seconds per API process.
+  Failed attempts count. On HTTP 429, wait for the number of seconds in `Retry-After`. This limit is independent
+  of the public page limit. The list shows each link's bots, expiry and visits. Revoke stops future access.
+
+**Deployment and recovery**
+
+- The vault key must be a regular file owned by the NFIForge process user on POSIX, with no group or other
+  permissions (normally mode `0600` or `0400`). For Docker, verify ownership inside the container (normally
+  UID 1000). On older installations check the existing file, since the installer may have used mode `0644`.
+  If ownership or permissions cannot be verified, new links are shown once and existing encrypted links
+  cannot be retrieved until the original key is available with safe permissions. Public validation still works.
+- Back up the original key separately with restricted access. Restore it with its database before creating new
+  links on a replacement host. A new key cannot decrypt old links. If the key may have been exposed, revoke and
+  replace affected links and rotate bot credentials. Changing file permissions alone cannot undo disclosure.
+- The server sends `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and
+  `X-Robots-Tag: noindex, nofollow` on the initial `/s/<code>` document. Preserve these headers at the proxy.
+  If serving the frontend separately, set the same headers there before serving HTML. Disable caching and
+  redact share paths and referrers from proxy logs. Use HTTPS outside localhost.
+- Settings records retrieval results, including rate limits, by admin and numeric link ID. Repeated authentication
+  or role denials are sampled once per address and username per minute to bound audit writes.
 
 **What the page shows** (per bot, all from one server function that only produces these numbers)
 
@@ -219,8 +245,9 @@ A **Download** button on the tables that hold trade data:
 - `backend/nfiforge/access.py`: the rules (`Access.refuse` per api path, `.message` per live message, `.note` per
   notification and phone push). Stored as `users.access` (json, empty = everything); admins ignore it.
 - `backend/nfiforge/share.py`: `bot_view` builds each bot's answer key by key; account percentages are left out
-  (null) when the bot reports no starting capital rather than shown wrong. `shares` table keeps the code's hash.
-- Routes: `GET/POST /api/manage/shares`, `DELETE /api/manage/shares/{id}` (admins), `GET /api/share/{code}` (no
+  (null) when the bot reports no starting capital rather than shown wrong. `shares` keeps a hash and an optional encrypted code.
+- Routes: `GET/POST /api/manage/shares`, `POST /api/manage/shares/{id}/link` (retrieve),
+  `DELETE /api/manage/shares/{id}` (admins), `GET /api/share/{code}` (no
   account; 60 a minute per address; wrong / revoked / expired all give the same 404), `GET /api/view` (percent-only
   viewers). Percent-only viewers get no websocket (closed with 4403).
 - Tests: `tests/test_access.py`, `tests/test_share.py` (walks every answer for amount-like keys and for any amount

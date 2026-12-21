@@ -212,8 +212,8 @@ messages; the signing key is `vapid.pem` in the data folder.
   and [deployment instructions](docs/SHARING.md#dedicated-public-hostname) for a public domain. Older publications
   require a fresh preview. Daily outcomes and holding times are optional, and results can be delayed by up to 24 hours.
 - Share links also open without an account. Their answer is built from percentages, counts and
-  times only (a test fails on any amount), the code is 256 random bits of which only a hash is stored, and each
-  address gets 60 requests a minute.
+  times only. The server checks a hash of the 256-bit code and, when the vault is available, stores an encrypted
+  copy so admins can retrieve the link. Each address gets 60 requests a minute.
 
 ## Update
 

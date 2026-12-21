@@ -35,6 +35,9 @@ Only the latest release gets fixes. Update with `./install.sh --update` (Docker)
 - Every change made through NFIForge (sign-ins, users, bots, settings, share links, trade actions) goes into an
   audit log admins can read in Settings, with who and from which address. Request bodies, and so passwords, are never
   recorded.
-- Share links are the only pages that open without an account. Their answer is built from percentages, counts and
-  times only (a test fails on any amount), the code is 256 random bits of which only a hash is stored, and each
-  address gets 60 requests a minute.
+- Share links open without an account. Their answer is built from percentages, counts and
+  times only. The server checks a hash of the 256-bit code and, when the vault key is owner-only, stores an
+  encrypted copy so admins can retrieve the link. A database copy together with the vault key exposes the links.
+  Keep the key and database backups separate. Each address gets 60 public requests per minute. Each admin gets
+  10 recovery attempts per minute per process. See [deployment and recovery](docs/SHARING.md#1-share-link-results-without-amounts) for
+  key permissions, audit coverage and reverse proxy requirements.
