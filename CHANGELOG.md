@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## 1.4.4 (2026-12-21)
+
+- Security: the server log no longer shows share link codes. Before, every visit to a share link wrote its full address, code included, to NFIForge's log (`journalctl` or `docker logs`), so anyone who could read the log could open the link. If you have share links, revoke them and make new ones.
+
 ## 1.4.3 (2026-12-20)
 
 - Trading: with many bots, the bot tabs swipe sideways on a phone instead of being squeezed until names and the LIVE badge were cut off.

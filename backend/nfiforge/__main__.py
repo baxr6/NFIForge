@@ -9,7 +9,7 @@ import sys
 
 import uvicorn
 
-from nfiforge import cli, setup, vault
+from nfiforge import cli, setup, share, vault
 from nfiforge.app import create_app
 from nfiforge.config import CONFIG_HOME, ConfigError, default_config, encrypt_inline_passwords, load_config
 
@@ -82,10 +82,7 @@ def main() -> None:
       )
     socks.append(sock)
   server = uvicorn.Server(uvicorn.Config(create_app(config), log_level=args.log_level, workers=1))
-  # Public share URLs contain bearer codes.
-  logging.getLogger("uvicorn.access").addFilter(
-    lambda record: not any(path in record.getMessage() for path in ("/s/", "/api/share/"))
-  )
+  logging.getLogger("uvicorn.access").addFilter(share.HideCodes())
   server.run(sockets=socks)
   if not server.started:
     sys.exit(1)
