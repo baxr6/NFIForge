@@ -5,7 +5,7 @@ Update an install with `./install.sh --update`.
 
 ## Unreleased
 
-- Themes: pick a colour theme under Settings, Appearance, with light, dark or follow the device. NFIForge Light and NFIForge High Contrast come built in next to the standard look. Admins can add their own themes as `.json` files of colours, and download any theme to start one (Help, Themes). Themes are colours only, so a theme file can't run code or load anything from the internet. Sign-in, the trade confirm step and the gauge faces keep the standard colours.
+- Theme system: pick a theme under Settings, Appearance, with light, dark or follow the device. NFIForge Light and NFIForge High Contrast come built in next to the standard look. Admins can add their own themes: colours, plus a logo, background picture and browser tab icon if wanted, as a `.zip` of a theme folder or a single `.json`. Any theme can be downloaded to start one (Help, Themes). A theme holds only colours and pictures that NFIForge serves itself, so it can't run code or load anything from the internet. Sign-in, the trade confirm step and the gauge faces keep the standard look.
 - Charts now redraw when the colours change, including the colour-blind switch, instead of on the next reload.
 
 ## 1.5.0 (2026-12-22)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
-import { exportFile, loadError, loadThemes, modeOf, problems, STANDARD, themes, type Theme } from "@/lib/theme"
+import { loadError, loadThemes, modeOf, problems, STANDARD, themes, type Theme } from "@/lib/theme"
 import { useAuth } from "@/stores/auth"
 import { useSettings } from "@/stores/settings"
 
@@ -16,28 +16,43 @@ const own = computed(() => themes.value.filter((theme) => !theme.builtin))
 onMounted(loadThemes)
 
 const pasted = ref("")
+const zip = ref<{ name: string; data: string } | null>(null)  // a chosen .zip, base64, sent as {"zip": ...}
 const busy = ref(false)
 const message = ref("")
 const failed = ref(false)
 
 async function readFile(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (file) pasted.value = await file.text()
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  if (!file.name.toLowerCase().endsWith(".zip")) {
+    zip.value = null
+    pasted.value = await file.text()
+    return
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let binary = ""
+  for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  zip.value = { name: file.name, data: btoa(binary) }
+  pasted.value = ""
+  input.value = ""
 }
 
 async function add() {
   busy.value = true
   message.value = ""
   try {
-    const response = await fetch("/api/manage/themes", { method: "POST", headers: { "Content-Type": "application/json" }, body: pasted.value })
-    const body = await response.json().catch(() => ({}))
+    const body = zip.value ? JSON.stringify({ zip: zip.value.data }) : pasted.value
+    const response = await fetch("/api/manage/themes", { method: "POST", headers: { "Content-Type": "application/json" }, body })
+    const answer = await response.json().catch(() => ({}))
     failed.value = !response.ok
     if (!response.ok) {
-      message.value = typeof body.detail === "string" ? body.detail : `not added (${response.status})`
+      message.value = typeof answer.detail === "string" ? answer.detail : `not added (${response.status})`
       return
     }
-    message.value = `Added ${body.name}.` + (body.warnings.length ? ` ${body.warnings.length} warning(s) below.` : "")
+    message.value = `Added ${answer.name}.` + (answer.warnings.length ? ` ${answer.warnings.length} warning(s) below.` : "")
     pasted.value = ""
+    zip.value = null
     await loadThemes()
   } catch {
     failed.value = true
@@ -55,13 +70,6 @@ async function remove(theme: Theme) {
   await loadThemes()
 }
 
-function download(theme: Theme) {
-  const link = document.createElement("a")
-  link.href = URL.createObjectURL(new Blob([exportFile(theme)], { type: "application/json" }))
-  link.download = `${JSON.parse(exportFile(theme)).id}.json`
-  link.click()
-  URL.revokeObjectURL(link.href)
-}
 </script>
 
 <template>
@@ -100,17 +108,19 @@ function download(theme: Theme) {
     <template v-if="auth.isAdmin">
       <div class="panel-title mt-5 mb-1">Add a theme</div>
       <p class="text-xs text-dim mb-2">
-        A theme is a .json file of colours (Help, Themes). Choose a file or paste it, or put files in the <span class="num">themes</span>
-        folder inside NFIForge's data folder. Download any theme below to start your own.
+        A theme is a .json file of colours, or a .zip of a folder with that file and a logo, background and tab icon
+        (Help, Themes). Choose a file or paste the .json, or put them in the <span class="num">themes</span> folder inside
+        NFIForge's data folder. Download any theme below to start your own.
       </p>
       <div class="flex flex-wrap items-center gap-3">
-        <input type="file" accept=".json,application/json" class="text-xs text-dim" aria-label="Theme file" @change="readFile">
+        <input type="file" accept=".json,.zip,application/json,application/zip" class="text-xs text-dim" aria-label="Theme file" @change="readFile">
+        <span v-if="zip" class="text-xs text-ink">{{ zip.name }} ready to add</span>
       </div>
-      <textarea v-model="pasted" rows="4" spellcheck="false" aria-label="Theme json"
+      <textarea v-model="pasted" rows="4" spellcheck="false" aria-label="Theme json" @input="zip = null"
         class="num mt-2 w-full rounded-md bg-raised border border-line px-2 py-1.5 text-xs text-ink" placeholder='{ "nfiforgeTheme": 1, "id": "my-theme", ... }' />
       <div class="mt-2 flex flex-wrap items-center gap-3">
         <button type="button" class="rounded-md bg-raised border border-line px-3 py-1.5 text-ink hover:bg-hover disabled:opacity-50"
-          :disabled="busy || !pasted.trim()" @click="add">Add theme</button>
+          :disabled="busy || (!pasted.trim() && !zip)" @click="add">Add theme</button>
         <span v-if="message" :class="failed ? 'text-down' : 'text-up'">{{ message }}</span>
       </div>
 
@@ -119,9 +129,11 @@ function download(theme: Theme) {
         <li v-for="theme in themes" :key="theme.id" class="rounded-md border border-line p-2">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span class="font-semibold text-ink">{{ theme.name }}</span>
-            <span class="text-xs text-faint">{{ theme.builtin ? "built in" : theme.file }} · {{ Object.keys(theme.modes).join(" + ") }}</span>
+            <span class="text-xs text-faint">{{ theme.builtin ? "built in" : theme.file }} · {{ Object.keys(theme.modes).join(" + ") }}<template
+              v-if="Object.keys(theme.images ?? {}).length"> · {{ Object.keys(theme.images).join(", ") }}</template></span>
+            <img v-if="theme.images?.logo" :src="theme.images.logo" alt="" class="h-5 w-5 object-contain">
             <span class="ml-auto flex gap-3">
-              <button type="button" class="text-brand-b" @click="download(theme)">Download</button>
+              <a :href="`/api/manage/themes/${encodeURIComponent(theme.id)}/download`" download class="text-brand-b">Download</a>
               <button v-if="!theme.builtin" type="button" class="text-down" @click="remove(theme)">Remove</button>
             </span>
           </div>

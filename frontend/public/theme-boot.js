@@ -9,6 +9,17 @@ try {
     }
     if (Number.isInteger(saved.radius)) root.style.setProperty("--radius", saved.radius + "px")
     root.style.colorScheme = saved.scheme === "light" ? "light" : "dark"
+    const image = (slot) => {
+      const path = saved.images && saved.images[slot]
+      return typeof path === "string" && /^\/api\/themes\/[a-z0-9][a-z0-9-]{0,39}\/(?:logo|background|icon)\?v=\d+$/.test(path) ? path : ""
+    }
+    const shade = typeof saved.shade === "number" && saved.shade >= 0.5 && saved.shade <= 1 ? saved.shade : 0.75
+    const veil = (saved.colours.void || "") + Math.round(shade * 255).toString(16).padStart(2, "0")
+    if (image("background") && /^#[0-9a-f]{8}$/.test(veil)) {
+      root.style.setProperty("--bg-image", "linear-gradient(" + veil + ", " + veil + "), url(\"" + image("background") + "\")")
+    }
+    const icon = document.querySelector('link[rel="icon"]')
+    if (icon && image("icon")) icon.setAttribute("href", image("icon"))
     root.dataset.painted = "1"
   }
 } catch {

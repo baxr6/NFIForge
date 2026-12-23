@@ -80,6 +80,10 @@ html, body { height: 100%; }
 body {
   margin: 0;
   background: var(--void);
+  /* a theme's background picture (lib/theme.ts), under a veil of the page colour */
+  background-image: var(--bg-image, none);
+  background-size: cover;
+  background-position: center;
   color: var(--text);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;

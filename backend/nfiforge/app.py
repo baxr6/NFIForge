@@ -51,7 +51,7 @@ from nfiforge.push import Push, allowed
 from nfiforge.radar import Radar
 from nfiforge.settings import Settings, SettingsStore
 from nfiforge.store import Store
-from nfiforge.themes import MAX_BYTES as THEME_BYTES
+from nfiforge.themes import UPLOAD_BYTES as THEME_BYTES
 from nfiforge.themes import ThemeError, Themes
 from nfiforge.uibots import UiBots
 from nfiforge.updates import check as check_update
@@ -1299,7 +1299,7 @@ def create_app(config: AppConfig) -> FastAPI:
   async def themes_add(request: Request):
     body = await request.body()
     if len(body) > THEME_BYTES:
-      raise HTTPException(413, f"a theme file is at most {THEME_BYTES // 1024} KB")
+      raise HTTPException(413, f"a theme upload is at most {THEME_BYTES // 1024 // 1024} MB")
     try:
       raw = json.loads(body)
     except ValueError as e:
@@ -1310,6 +1310,24 @@ def create_app(config: AppConfig) -> FastAPI:
       return await asyncio.to_thread(themes.add, raw)
     except ThemeError as e:
       raise HTTPException(422, str(e)) from e
+
+  # a theme's logo / background / tab icon, served from here only (a theme can't point anywhere else)
+  @app.get("/api/themes/{theme_id}/{slot}")
+  async def themes_image(theme_id: str, slot: str):
+    image = await asyncio.to_thread(themes.image, theme_id, slot)
+    if image is None:
+      raise HTTPException(404, "no such image")
+    # the address carries the file's time, so a changed image gets a new address
+    return Response(image[0], media_type=image[1], headers={"Cache-Control": "private, max-age=31536000"})
+
+  @app.get("/api/manage/themes/{theme_id}/download")
+  async def themes_download(theme_id: str):
+    found = await asyncio.to_thread(themes.download, theme_id)
+    if found is None:
+      raise HTTPException(404, "no such theme")
+    name, data = found
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    return Response(data, media_type="application/zip", headers=headers)
 
   @app.delete("/api/manage/themes/{theme_id}")
   async def themes_drop(theme_id: str):

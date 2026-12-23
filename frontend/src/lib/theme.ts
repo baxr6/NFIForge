@@ -1,12 +1,16 @@
 import { ref, watch } from "vue"
 import type { Settings } from "@/stores/settings"
 
-// colour themes from the server (themes.py): hex colours for the css variables, applied one by one on <html>
+// themes from the server (themes.py): hex colours for the css variables, applied one by one on <html>, and
+// optional logo / background / tab icon images that the server itself serves
 export type Colours = Record<string, string>
 export type Mode = "dark" | "light"
+export type Slot = "logo" | "background" | "icon"
+export type Images = Partial<Record<Slot, string>>
 export type Theme = {
   id: string; name: string; author: string; license: string; description: string; builtin: boolean; file?: string
-  radius: number | null; modes: Partial<Record<Mode, Colours>>; colorBlind: Partial<Record<Mode, Colours>>; warnings: string[]
+  radius: number | null; backgroundShade: number | null; modes: Partial<Record<Mode, Colours>>
+  colorBlind: Partial<Record<Mode, Colours>>; images: Images; warnings: string[]
 }
 
 export const STANDARD = "nfiforge-dark"
@@ -20,6 +24,14 @@ export const paint = ref(0)
 const TOKEN = /^[a-z][a-z-]*$/
 const HEX = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/
 const SAVED = "nfiforge-colours"
+// only the server's own image addresses (themes.py), so a theme can never point the page anywhere else
+const IMAGE = /^\/api\/themes\/[a-z0-9][a-z0-9-]{0,39}\/(?:logo|background|icon)\?v=\d+$/
+const image = (images: Images | undefined, slot: Slot) => (IMAGE.test(images?.[slot] ?? "") ? images![slot]! : "")
+// the sidebar's logo: the theme's, else the standard one
+export const logo = ref(image(savedImages(), "logo") || "/logo.png")
+function savedImages(): Images | undefined {
+  try { return JSON.parse(localStorage.getItem(SAVED) || "null")?.images } catch { return undefined }
+}
 const light = matchMedia("(prefers-color-scheme: light)")
 const systemLight = ref(light.matches)
 light.addEventListener("change", (event) => { systemLight.value = event.matches })
@@ -43,8 +55,8 @@ export function modeOf(theme: Theme, setting: Settings["mode"]): Mode {
   return theme.modes[want] ? want : theme.modes.dark ? "dark" : "light"
 }
 
-function apply(colours: Colours, scheme: Mode, radius: number | null) {
-  const saved = JSON.stringify({ colours, scheme, radius })
+function apply(colours: Colours, scheme: Mode, radius: number | null, images: Images, shade: number | null) {
+  const saved = JSON.stringify({ colours, scheme, radius, images, shade })
   if (saved === localStorage.getItem(SAVED) && document.documentElement.dataset.painted) return
   const root = document.documentElement
   for (const [token, value] of Object.entries(colours)) {
@@ -53,6 +65,13 @@ function apply(colours: Colours, scheme: Mode, radius: number | null) {
   if (Number.isInteger(radius)) root.style.setProperty("--radius", `${radius}px`)
   else root.style.removeProperty("--radius")
   root.style.colorScheme = scheme
+  // a background picture under a veil of the page colour (backgroundShade, 0.75 when not set) so text stays readable
+  const background = image(images, "background")
+  const veil = (colours.void ?? "") + Math.round((shade ?? 0.75) * 255).toString(16).padStart(2, "0")
+  if (background && HEX.test(veil)) root.style.setProperty("--bg-image", `linear-gradient(${veil}, ${veil}), url("${background}")`)
+  else root.style.removeProperty("--bg-image")
+  logo.value = image(images, "logo") || "/logo.png"
+  document.querySelector('link[rel="icon"]')?.setAttribute("href", image(images, "icon") || "/favicon.png")
   root.dataset.painted = "1"
   if (HEX.test(colours.panel ?? "")) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colours.panel!)
   localStorage.setItem(SAVED, saved)
@@ -67,13 +86,7 @@ export function watchTheme(settings: () => Settings | null) {
     const theme = themes.value.find((one) => one.id === s.theme) ?? themes.value.find((one) => one.id === STANDARD)
     if (!theme) return
     const mode = modeOf(theme, s.mode)
-    apply({ ...theme.modes[mode], ...(s.colorblind ? theme.colorBlind[mode] : {}) }, mode, theme.radius)
+    const colours = { ...theme.modes[mode], ...(s.colorblind ? theme.colorBlind[mode] : {}) }
+    apply(colours, mode, theme.radius, theme.images ?? {}, theme.backgroundShade ?? null)
   }, { immediate: true })
-}
-
-// a theme as a file someone else can import (the server's own format)
-export function exportFile(theme: Theme): string {
-  const text = Object.fromEntries((["name", "author", "license", "description"] as const).filter((key) => theme[key]).map((key) => [key, theme[key]]))
-  const id = theme.builtin ? `my-${theme.id.replace(/^nfiforge-/, "")}` : theme.id
-  return JSON.stringify({ nfiforgeTheme: 1, id, ...text, modes: theme.modes, colorBlind: theme.colorBlind, ...(theme.radius == null ? {} : { radius: theme.radius }) }, null, 2) + "\n"
 }

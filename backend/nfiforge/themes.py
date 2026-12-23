@@ -1,10 +1,16 @@
-# colour themes: json files of hex colours for the ui's css variables, never css, script or urls.
-# built-ins live here; admins add their own as data_dir/themes/*.json (a file or the settings page's import)
+# themes: hex colours for the ui's css variables plus optional logo / background / tab icon images, never css,
+# script or urls. built-ins live here; admins add their own in data_dir/themes/: <id>.json (colours only) or a
+# <id>/ folder of theme.json and the images (the settings page's import writes folders, a .json or a .zip)
 
 from __future__ import annotations
 
+import base64
+import binascii
+import io
 import json
 import re
+import shutil
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +22,10 @@ HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 HEX_ALPHA = re.compile(r"^#[0-9a-fA-F]{8}$")
 MODES = ("dark", "light")
 TEXT = {"name": 40, "author": 60, "license": 40, "description": 200}
+IMAGE_SLOTS = ("logo", "background", "icon")
+IMAGE_BYTES = 1024 * 1024
+UPLOAD_BYTES = 4 * 1024 * 1024  # an import: base64 of a zip with three full-size images and theme.json
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 # a theme must give these for each mode it has; the rest are worked out from them when left out
 BASE = ("void", "panel", "text", "green", "red", "amber", "brand-a", "brand-b")
@@ -120,6 +130,20 @@ def _check(where: str, colours: dict[str, str], warnings: list[str], strict: boo
     warnings.append(f"{where}: up and down differ mostly in hue; colour-blind safe colours help here")
 
 
+def image_type(data: bytes) -> str | None:
+  # what the bytes are, not what the name says: png, jpeg or webp only (no svg: it can hold script)
+  if data.startswith(b"\x89PNG\r\n\x1a\n"):
+    return "image/png"
+  if data.startswith(b"\xff\xd8\xff"):
+    return "image/jpeg"
+  if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+    return "image/webp"
+  return None
+
+
+EXTENSION = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+
+
 def parse(raw: Any, *, builtin: bool = False) -> dict:
   # a theme file as the ui uses it: every token for each mode, colour-blind up / down filled in, warnings listed
   if not isinstance(raw, dict):
@@ -141,12 +165,17 @@ def parse(raw: Any, *, builtin: bool = False) -> dict:
     if not isinstance(value, str) or len(value) > limit:
       raise ThemeError(f"{key}: text up to {limit} characters")
     out[key] = value.strip() or (theme_id if key == "name" else "")
-  for key in raw.keys() - {"nfiforgeTheme", "id", "modes", "colorBlind", "radius", *TEXT}:
+  for key in raw.keys() - {"nfiforgeTheme", "id", "modes", "colorBlind", "radius", "backgroundShade", *TEXT}:
     warnings.append(f"unknown key {key!r} skipped")
   radius = raw.get("radius")
   if radius is not None and (not isinstance(radius, int) or isinstance(radius, bool) or not 0 <= radius <= 16):
     raise ThemeError("radius: whole pixels from 0 to 16")
   out["radius"] = radius
+  # how much of the page colour lies over a background image, so text on it stays readable
+  shade = raw.get("backgroundShade")
+  if shade is not None and (not isinstance(shade, int | float) or isinstance(shade, bool) or not 0.5 <= shade <= 1):
+    raise ThemeError("backgroundShade: a number from 0.5 to 1")
+  out["backgroundShade"] = shade
   modes = raw.get("modes")
   if not isinstance(modes, dict) or not modes.keys() & set(MODES):
     raise ThemeError('modes: needs "dark", "light" or both')
@@ -176,6 +205,7 @@ def parse(raw: Any, *, builtin: bool = False) -> dict:
   for key in blind.keys() - set(MODES):
     warnings.append(f"colorBlind: unknown mode {key!r} skipped")
   out["warnings"] = warnings
+  out["images"] = {}
   return out
 
 
@@ -188,50 +218,167 @@ def export(theme: dict) -> dict:
     "modes": theme["modes"],
     "colorBlind": theme["colorBlind"],
     **({"radius": theme["radius"]} if theme["radius"] is not None else {}),
+    **({"backgroundShade": theme["backgroundShade"]} if theme["backgroundShade"] is not None else {}),
   }
+
+
+def _unzip(text: Any) -> tuple[Any, dict[str, tuple[bytes, str]]]:
+  # a theme folder sent as a zip: theme.json and the slot images, wherever they sit in it; anything else ignored
+  try:
+    archive = zipfile.ZipFile(io.BytesIO(base64.b64decode(text, validate=True)))
+  except (binascii.Error, TypeError, ValueError, zipfile.BadZipFile) as e:
+    raise ThemeError("not a zip file") from e
+  entries = [info for info in archive.infolist() if not info.is_dir()]
+  if len(entries) > 20:
+    raise ThemeError("zip: more than 20 files")
+  found: dict[str, zipfile.ZipInfo] = {}
+  for info in entries:
+    name = info.filename.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if name and not name.startswith(".") and "__macosx" not in info.filename.lower():
+      found.setdefault(name, info)
+
+  def read(name: str, limit: int) -> bytes:
+    info = found[name]
+    if info.file_size > limit:
+      raise ThemeError(f"{name}: bigger than {limit // 1024} KB")
+    try:
+      with archive.open(info) as source:
+        data = source.read(limit + 1)
+    except (RuntimeError, NotImplementedError, zipfile.BadZipFile, OSError) as e:
+      raise ThemeError(f"{name}: can't be read from the zip") from e
+    if len(data) > limit:
+      raise ThemeError(f"{name}: bigger than {limit // 1024} KB")
+    return data
+
+  if "theme.json" not in found:
+    raise ThemeError("zip: no theme.json")
+  try:
+    raw = json.loads(read("theme.json", MAX_BYTES))
+  except (UnicodeDecodeError, json.JSONDecodeError) as e:
+    raise ThemeError("theme.json: not valid json") from e
+  images = {}
+  for slot in IMAGE_SLOTS:
+    names = sorted(name for name in found if Path(name).stem == slot and Path(name).suffix in IMAGE_SUFFIXES)
+    if names:
+      data = read(names[0], IMAGE_BYTES)
+      if not (kind := image_type(data)):
+        raise ThemeError(f"{names[0]}: not a PNG, JPG or WebP image")
+      images[slot] = (data, kind)
+  return raw, images
 
 
 class Themes:
   def __init__(self, data_dir: str | Path) -> None:
     self.folder = Path(data_dir) / "themes"
 
+  def _images(self, theme: dict, folder: Path) -> None:
+    # a folder theme's images: one file per slot, checked to be a real image under the size cap
+    for slot in IMAGE_SLOTS:
+      files = sorted(path for path in folder.glob(f"{slot}.*") if path.suffix.lower() in IMAGE_SUFFIXES)
+      if not files:
+        continue
+      if len(files) > 1:
+        theme["warnings"].append(f"{slot}: more than one file, using {files[0].name}")
+      path = files[0]
+      size = path.stat().st_size
+      with path.open("rb") as source:
+        head = source.read(12)
+      if size > IMAGE_BYTES:
+        theme["warnings"].append(f"{path.name}: bigger than {IMAGE_BYTES // 1024} KB, not used")
+      elif not image_type(head):
+        theme["warnings"].append(f"{path.name}: not a PNG, JPG or WebP image, not used")
+      else:
+        theme["images"][slot] = f"/api/themes/{theme['id']}/{slot}?v={int(path.stat().st_mtime)}"
+        theme["imageFiles"][slot] = path.name
+
   def load(self) -> tuple[list[dict], list[dict]]:
-    # built-ins, then the folder's files by name; a broken file is skipped and listed with why
+    # built-ins, then the folder's <id>.json files and <id>/ folders by name; a broken one is skipped and listed
     themes, problems = list(BUILTINS), []
     taken = {theme["id"] for theme in themes}
-    for path in sorted(self.folder.glob("*.json")) if self.folder.is_dir() else []:
+    entries = sorted(self.folder.iterdir()) if self.folder.is_dir() else []
+    for entry in entries:
+      folder = entry.is_dir()
+      path = entry / "theme.json" if folder else entry
+      if entry.name.startswith(".") or (folder and not path.is_file()) or (not folder and entry.suffix != ".json"):
+        continue
+      label = f"{entry.name}/" if folder else entry.name
       try:
         if path.stat().st_size > MAX_BYTES:
           raise ThemeError(f"bigger than {MAX_BYTES // 1024} KB")
         theme = parse(json.loads(path.read_text(encoding="utf-8")))
         if theme["id"] in taken:
           raise ThemeError(f"id {theme['id']!r} is already used by another theme")
+        theme |= {"file": label, "imageFiles": {}}
+        if folder:
+          self._images(theme, entry)
       except (OSError, UnicodeDecodeError, json.JSONDecodeError, ThemeError) as e:
-        problems.append({"file": path.name, "reason": str(e)})
+        problems.append({"file": label, "reason": str(e)})
         continue
       taken.add(theme["id"])
-      themes.append(theme | {"file": path.name})
+      themes.append(theme)
     return themes, problems
 
+  def find(self, theme_id: str) -> dict | None:
+    return next((theme for theme in self.load()[0] if theme["id"] == theme_id), None)
+
   def add(self, raw: Any) -> dict:
-    # an imported theme: checked, then saved as <id>.json (a theme of the same id is replaced)
+    # an imported theme (json, or {"zip": base64} for a folder with images): checked, then saved as the
+    # folder <id>/; a theme of the same id that came from here is replaced
+    images: dict[str, tuple[bytes, str]] = {}
+    if isinstance(raw, dict) and raw.keys() == {"zip"}:
+      raw, images = _unzip(raw["zip"])
     theme = parse(raw)
-    themes, _ = self.load()
-    if any(other["id"] == theme["id"] and other.get("file") != f"{theme['id']}.json" for other in themes):
-      raise ThemeError(f"id {theme['id']!r} is already used by another theme")
+    theme_id = theme["id"]
+    mine = (f"{theme_id}.json", f"{theme_id}/")
+    if any(other["id"] == theme_id and other.get("file") not in mine for other in self.load()[0]):
+      raise ThemeError(f"id {theme_id!r} is already used by another theme")
     self.folder.mkdir(parents=True, exist_ok=True)
-    path = self.folder / f"{theme['id']}.json"
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(export(theme), indent=2) + "\n", encoding="utf-8")
-    temp.replace(path)
-    return theme | {"file": path.name}
+    temp = self.folder / f".{theme_id}.new"
+    shutil.rmtree(temp, ignore_errors=True)
+    temp.mkdir()
+    (temp / "theme.json").write_text(json.dumps(export(theme), indent=2) + "\n", encoding="utf-8")
+    for slot, (data, kind) in images.items():
+      (temp / f"{slot}.{EXTENSION[kind]}").write_bytes(data)
+    shutil.rmtree(self.folder / theme_id, ignore_errors=True)
+    (self.folder / f"{theme_id}.json").unlink(missing_ok=True)
+    temp.rename(self.folder / theme_id)
+    return self.find(theme_id) or theme
+
+  def image(self, theme_id: str, slot: str) -> tuple[bytes, str] | None:
+    theme = self.find(theme_id) if slot in IMAGE_SLOTS else None
+    if not theme or slot not in theme.get("imageFiles", {}):
+      return None
+    data = (self.folder / theme["file"] / theme["imageFiles"][slot]).read_bytes()[: IMAGE_BYTES + 1]
+    kind = image_type(data)
+    return (data, kind) if kind and len(data) <= IMAGE_BYTES else None
+
+  def download(self, theme_id: str) -> tuple[str, bytes] | None:
+    # a theme as a zip of its folder, ready to edit and import; a built-in gets an id of its own
+    theme = self.find(theme_id)
+    if theme is None:
+      return None
+    data = export(theme)
+    if theme["builtin"]:
+      data["id"] = "my-" + theme_id.removeprefix(BUILTIN_PREFIX)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+      archive.writestr(f"{data['id']}/theme.json", json.dumps(data, indent=2) + "\n")
+      for slot in theme.get("imageFiles", {}):
+        if image := self.image(theme_id, slot):
+          archive.writestr(f"{data['id']}/{slot}.{EXTENSION[image[1]]}", image[0])
+    return f"{data['id']}.zip", buffer.getvalue()
 
   def remove(self, theme_id: str) -> bool:
-    themes, _ = self.load()
-    theme = next((theme for theme in themes if theme["id"] == theme_id and not theme["builtin"]), None)
-    if theme is None:
+    theme = self.find(theme_id)
+    if theme is None or theme["builtin"]:
       return False
-    (self.folder / theme["file"]).unlink(missing_ok=True)
+    path = self.folder / theme["file"].rstrip("/")
+    if path.parent != self.folder:
+      return False
+    if path.is_dir():
+      shutil.rmtree(path)
+    else:
+      path.unlink(missing_ok=True)
     return True
 
 

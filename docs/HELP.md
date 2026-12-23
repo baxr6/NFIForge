@@ -361,10 +361,21 @@ High Contrast (dark and light). Pick one under Settings, Appearance. It applies 
 Sign-in, the trade confirm step and the gauge faces always keep the standard colours, so a theme can't change how a
 live trade's confirmation looks.
 
-A theme is a `.json` file of colours, nothing else: no CSS, scripts or web addresses. To make one, download a theme
-under Settings, Appearance, change the colours and the `id`, then add it back there (choose the file or paste it).
-Admins can also put files in the `themes/` folder inside the data folder (see [Data and backups](#data-and-backups));
-the list picks them up when Settings is opened again.
+A theme is a folder: a `theme.json` file of colours, plus a logo, a background picture and a browser tab icon if you
+want them. It holds nothing else: no CSS, scripts or web addresses. To make one, download a theme under Settings,
+Appearance (you get a `.zip` of its folder), change the colours and the `id`, add or swap the pictures, zip the folder
+and add it back there. A theme with no pictures can also be a single `.json` file, chosen or pasted. Admins can also
+put theme folders or `.json` files in the `themes/` folder inside the data folder (see
+[Data and backups](#data-and-backups)); the list picks them up when Settings is opened again.
+
+| picture | file name in the folder | where it shows |
+|---|---|---|
+| logo | `logo.png`, `logo.jpg` or `logo.webp` | top of the menu |
+| background | `background.png`, `.jpg` or `.webp` | behind the pages, under a veil of the theme's page colour |
+| tab icon | `icon.png`, `.jpg` or `.webp` | the browser tab |
+
+Pictures must be real PNG, JPG or WebP files of 1 MB or less; SVG isn't accepted. NFIForge serves them itself, so a
+theme never loads anything from the internet. A phone's home-screen icon stays the standard one.
 
 ```json
 {
@@ -392,6 +403,7 @@ the list picks them up when Settings is opened again.
 | optional colours | `panel-raised`, `panel-hover`, `line`, `line-bright`, `text-dim`, `text-faint`, `green-dim`, `amber-dim`, `red-dim`, and the see-through `green-glow`, `amber-glow`, `red-glow`, `brand-glow`. Left out, they're mixed from the colours above |
 | `colorBlind` | per mode, the `green` and `red` to use when colour-blind safe colours are on. Left out, the built-in blue and orange are used |
 | `radius` | corner rounding in whole pixels, 0 to 16 |
+| `backgroundShade` | how much of the page colour lies over the background picture, 0.5 to 1 (default 0.75). Higher is easier to read |
 
 Colours are written `#rgb` or `#rrggbb` (glows may add two digits of see-through, `#rrggbbaa`). A theme is refused when
 its text is hard to read (below 4.5:1 against the page and panels) or up and down are hard to see (below 3:1 against
@@ -539,7 +551,7 @@ The data folder holds:
 | `nfiforge.db` | accounts and sessions, notifications and actions, equity, server and loop-time history, MFE / MAE results, push subscriptions |
 | `settings.json` | the Settings page |
 | `bots.json` | bots added in Manage Bots, with their logins |
-| `themes/` | themes added in Settings, Appearance |
+| `themes/` | themes added in Settings, Appearance, with their pictures |
 | `vapid.pem` | the push signing key; losing it means every phone has to turn push on again |
 | `btcgate/` | BTCGate's settings, keys, databases and worker log |
 

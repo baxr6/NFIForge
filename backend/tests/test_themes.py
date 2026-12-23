@@ -1,4 +1,7 @@
+import base64
+import io
 import json
+import zipfile
 
 import httpx
 import pytest
@@ -83,6 +86,8 @@ def test_glow_may_have_alpha():
     ({"description": ["x"]}, "description:"),
     ({"radius": 17}, "radius"),
     ({"radius": 2.5}, "radius"),
+    ({"backgroundShade": 0.3}, "backgroundShade"),
+    ({"backgroundShade": True}, "backgroundShade"),
     ({"modes": {}}, "modes:"),
     ({"modes": {"dim": DARK}}, "modes:"),
     ({"modes": {"dark": {"void": "#000000"}}}, "missing panel"),
@@ -105,29 +110,109 @@ def test_warnings_not_refusals():
   assert any("differ mostly in hue" in warning for warning in same["warnings"])
 
 
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
+JPG = b"\xff\xd8\xff\xe0" + b"\0" * 64
+WEBP = b"RIFF\0\0\0\0WEBPVP8 " + b"\0" * 64
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+
+
+def _zip(files: dict[str, bytes], prefix: str = "solar-night/") -> dict:
+  buffer = io.BytesIO()
+  with zipfile.ZipFile(buffer, "w") as archive:
+    for name, data in files.items():
+      archive.writestr(prefix + name, data)
+  return {"zip": base64.b64encode(buffer.getvalue()).decode()}
+
+
+def test_image_types():
+  assert themes.image_type(PNG) == "image/png" and themes.image_type(JPG) == "image/jpeg"
+  assert themes.image_type(WEBP) == "image/webp"
+  assert themes.image_type(SVG) is None and themes.image_type(b"GIF89a") is None and themes.image_type(b"") is None
+
+
 def test_folder_add_remove_and_problems(tmp_path):
   store = themes.Themes(tmp_path)
   assert [t["id"] for t in store.load()[0]] == [t["id"] for t in themes.BUILTINS]
   added = store.add(_theme())
-  assert added["file"] == "solar-night.json"
-  saved = json.loads((tmp_path / "themes/solar-night.json").read_text())
+  assert added["file"] == "solar-night/" and added["images"] == {}
+  saved = json.loads((tmp_path / "themes/solar-night/theme.json").read_text())
   assert saved["nfiforgeTheme"] == 1 and set(saved["modes"]["dark"]) == set(themes.TOKENS)
   assert themes.parse(saved)["modes"] == added["modes"]  # an export imports back the same
-  store.add(_theme(name="Solar Night 2"))  # same id from the same file: replaced
+  # a dropped-in <id>.json of the same id is replaced by an import, never left beside it
+  (tmp_path / "themes/solar-night.json").write_text(json.dumps(_theme(name="Old")))
+  store.add(_theme(name="Solar Night 2"))
+  assert not (tmp_path / "themes/solar-night.json").exists()
   (tmp_path / "themes/broken.json").write_text("{nope")
-  (tmp_path / "themes/zcopy.json").write_text(json.dumps(_theme()))  # files load by name: solar-night.json first
+  (tmp_path / "themes/zcopy.json").write_text(json.dumps(_theme()))  # entries load by name: solar-night/ first
   (tmp_path / "themes/big.json").write_text(" " * (themes.MAX_BYTES + 1))
+  (tmp_path / "themes/notes.txt").write_text("ignored")
+  (tmp_path / "themes/empty").mkdir()
   found, problems = store.load()
   assert [t["name"] for t in found if not t["builtin"]] == ["Solar Night 2"]
   reasons = {problem["file"]: problem["reason"] for problem in problems}
   assert set(reasons) == {"broken.json", "zcopy.json", "big.json"} and "already used" in reasons["zcopy.json"]
-  # an import can't take an id another file already has; a dropped-in file of the same id is replaced only by name
   (tmp_path / "themes/zcopy.json").unlink()
   (tmp_path / "themes/mine.json").write_text(json.dumps(_theme(id="other")))
   with pytest.raises(themes.ThemeError, match="already used"):
-    store.add(_theme(id="other"))
+    store.add(_theme(id="other"))  # another file's id
   assert not store.remove("nfiforge-dark") and not store.remove("nope")
-  assert store.remove("solar-night") and not (tmp_path / "themes/solar-night.json").exists()
+  assert store.remove("solar-night") and not (tmp_path / "themes/solar-night").exists()
+  assert store.remove("other") and not (tmp_path / "themes/mine.json").exists()
+
+
+def test_zip_import_with_images(tmp_path):
+  store = themes.Themes(tmp_path)
+  theme = json.dumps(_theme(backgroundShade=0.8)).encode()
+  files = {"theme.json": theme, "logo.png": PNG, "Background.JPG": JPG, "icon.webp": WEBP, "x.exe": b"MZ"}
+  added = store.add(_zip(files))
+  assert set(added["images"]) == {"logo", "background", "icon"} and added["backgroundShade"] == 0.8
+  assert added["images"]["logo"].startswith("/api/themes/solar-night/logo?v=")
+  folder = tmp_path / "themes/solar-night"
+  assert sorted(path.name for path in folder.iterdir()) == ["background.jpg", "icon.webp", "logo.png", "theme.json"]
+  assert store.image("solar-night", "logo") == (PNG, "image/png") and store.image("solar-night", "theme") is None
+  assert store.image("nfiforge-dark", "logo") is None and store.image("nope", "logo") is None
+  # download: the folder as a zip that imports back the same
+  name, data = store.download("solar-night")
+  assert name == "solar-night.zip"
+  again = themes.Themes(tmp_path / "again").add({"zip": base64.b64encode(data).decode()})
+  assert again["modes"] == added["modes"] and set(again["images"]) == set(added["images"])
+  name, data = store.download("nfiforge-light")
+  assert name == "my-light.zip" and "my-light/theme.json" in zipfile.ZipFile(io.BytesIO(data)).namelist()
+  # a dropped-in folder: a fake image is skipped with a warning, the rest of the theme still works
+  (folder / "logo.png").write_bytes(SVG)
+  (folder / "icon.png").write_bytes(PNG)
+  theme = store.find("solar-night")
+  assert set(theme["images"]) == {"background", "icon"}
+  text = " | ".join(theme["warnings"])
+  assert "logo.png: not a PNG" in text and "icon: more than one file" in text
+  (folder / "background.jpg").write_bytes(JPG + b"\0" * themes.IMAGE_BYTES)
+  assert "background" not in store.find("solar-night")["images"]
+
+
+@pytest.mark.parametrize(
+  ("upload", "message"),
+  [
+    ({"zip": "not base64!"}, "not a zip"),
+    ({"zip": base64.b64encode(b"plain text").decode()}, "not a zip"),
+    (_zip({"logo.png": PNG}), "no theme.json"),
+    (_zip({"theme.json": b"{nope"}), "not valid json"),
+    (_zip({"theme.json": json.dumps(_theme()).encode(), "logo.png": SVG}), "logo.png: not a PNG"),
+    (_zip({"theme.json": json.dumps(_theme()).encode(), "logo.svg": SVG, "background.png": JPG[:2]}), "background.png"),
+    (_zip({"theme.json": json.dumps(_theme()).encode(), "icon.png": PNG + b"\0" * themes.IMAGE_BYTES}), "bigger than"),
+    (_zip({f"f{n}.txt": b"x" for n in range(21)}), "more than 20"),
+  ],
+)
+def test_zip_refused(tmp_path, upload, message):
+  with pytest.raises(themes.ThemeError, match=message):
+    themes.Themes(tmp_path).add(upload)
+  assert not any((tmp_path / "themes").glob("solar-night*"))
+
+
+def test_zip_names_cant_escape(tmp_path):
+  # names are reduced to their last part, so "../" in a zip can't write outside the theme's folder
+  upload = _zip({"theme.json": json.dumps(_theme()).encode(), "../../../logo.png": PNG}, prefix="")
+  themes.Themes(tmp_path / "data").add(upload)
+  assert (tmp_path / "data/themes/solar-night/logo.png").exists() and not (tmp_path / "logo.png").exists()
 
 
 def test_settings_fields():
@@ -163,12 +248,26 @@ async def test_theme_routes(tmp_path):
     junk = await admin.post("/api/manage/themes", content=b"{", headers={"content-type": "application/json"})
     assert junk.status_code == 422
     big = await admin.post(
-      "/api/manage/themes", content=b" " * (themes.MAX_BYTES + 1), headers={"content-type": "application/json"}
+      "/api/manage/themes", content=b" " * (themes.UPLOAD_BYTES + 1), headers={"content-type": "application/json"}
     )
     assert big.status_code == 413
     ok = await admin.post("/api/manage/themes", json=_theme())
     assert ok.status_code == 200 and ok.json()["id"] == "solar-night"
     assert "solar-night" in [t["id"] for t in (await viewer.get("/api/themes")).json()["themes"]]
+
+    upload = _zip({"theme.json": json.dumps(_theme()).encode(), "logo.png": PNG})
+    with_logo = await admin.post("/api/manage/themes", json=upload)
+    assert with_logo.status_code == 200
+    logo = await viewer.get(with_logo.json()["images"]["logo"])
+    assert logo.status_code == 200 and logo.content == PNG and logo.headers["content-type"] == "image/png"
+    assert logo.headers["x-content-type-options"] == "nosniff"
+    assert (await nobody.get("/api/themes/solar-night/logo")).status_code == 401
+    assert (await viewer.get("/api/themes/solar-night/background")).status_code == 404
+    assert (await viewer.get("/api/manage/themes/solar-night/download")).status_code == 403
+    download = await admin.get("/api/manage/themes/solar-night/download")
+    assert download.headers["content-type"] == "application/zip"
+    assert "solar-night.zip" in download.headers["content-disposition"]
+    assert (await admin.get("/api/manage/themes/nope/download")).status_code == 404
 
     assert (await viewer.delete("/api/manage/themes/solar-night")).status_code == 403
     assert (await admin.delete("/api/manage/themes/nfiforge-dark")).status_code == 404

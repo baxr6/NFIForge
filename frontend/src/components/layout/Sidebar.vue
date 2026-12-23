@@ -2,6 +2,7 @@
 import { computed } from "vue"
 import { navGroups } from "@/router"
 import { features } from "@/lib/features"
+import { logo } from "@/lib/theme"
 import { resetUpdate, startUpdate, update, updating } from "@/lib/update"
 import { useAuth } from "@/stores/auth"
 import { useLive } from "@/stores/live"
@@ -24,7 +25,7 @@ const botsAll = computed(() => Object.keys(live.bots).length)
 <template>
   <aside class="w-56 shrink-0 border-line bg-panel flex-col">
     <div class="px-4 py-4 flex items-center gap-2">
-      <img src="/logo.png" alt="" class="h-6 w-6" style="filter: drop-shadow(0 0 6px var(--brand-glow))" />
+      <img :src="logo" alt="" class="h-6 w-6 object-contain" style="filter: drop-shadow(0 0 6px var(--brand-glow))" />
       <span class="font-semibold tracking-wide">NFIForge</span>
       <span class="text-[10px] num text-faint mt-0.5">v{{ version }}</span>
       <slot name="header-action" />
