@@ -59,6 +59,9 @@ class Settings(BaseModel):
   )
   alerts: AlertSettings = Field(default_factory=AlertSettings)
   colorblind: bool = False  # up / down in blue / orange instead of green / red
+  # a theme id (themes.py); one that's gone shows the built-in look
+  theme: str = Field("nfiforge-dark", pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
+  mode: Literal["dark", "light", "system"] = "dark"  # system follows the device; a one-mode theme ignores it
   # order flow worker options changed on the settings page, over config.yaml's (keys of OrderflowConfig, not enabled)
   orderflow: dict[str, Any] = Field(default_factory=dict)
   # per page panel layout from the ui: {"items": [{"i", "x", "y", "w", "h"}], "hidden": [ids]}; empty = ui default

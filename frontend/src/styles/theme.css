@@ -1,9 +1,11 @@
 @import "tailwindcss";
 
 /* =============================================================================
-   THEME (palette from FreqForge so both tools look like one family)
+   THEME (palette from FreqForge so both tools look like one family). a theme picked in settings puts its own
+   colours over these on <html> (lib/theme.ts); .stock keeps these where a theme must not reach: sign-in, the
+   trade confirm step, the gauge faces
    ============================================================================= */
-:root {
+:root, .stock {
   --void: #0a0e13;
   --panel: #12181f;
   --panel-raised: #181f28;
@@ -32,7 +34,7 @@
 }
 
 /* colour-blind safe up / down (settings): sky blue / vermillion, clear of the brand blue and amber */
-:root.cb {
+:root.cb, .cb .stock {
   --green: #5ec8f0;
   --green-glow: #5ec8f033;
   --green-dim: #17394a;
@@ -40,6 +42,8 @@
   --red-glow: #f2703f2e;
   --red-dim: #40231a;
 }
+
+.stock { color: var(--text); color-scheme: dark; }
 
 @theme {
   --color-void: var(--void);

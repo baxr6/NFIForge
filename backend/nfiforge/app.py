@@ -51,6 +51,8 @@ from nfiforge.push import Push, allowed
 from nfiforge.radar import Radar
 from nfiforge.settings import Settings, SettingsStore
 from nfiforge.store import Store
+from nfiforge.themes import MAX_BYTES as THEME_BYTES
+from nfiforge.themes import ThemeError, Themes
 from nfiforge.uibots import UiBots
 from nfiforge.updates import check as check_update
 from nfiforge.updates import latest_release
@@ -95,6 +97,7 @@ def create_app(config: AppConfig) -> FastAPI:
   push = Push(config.data_dir, db)
   notifier = Notifier(db, lambda: store.settings.alerts, hub.publish, push.notify)
   ui_bots = UiBots(config.data_dir)
+  themes = Themes(config.data_dir)
   from_config = {bot_config.name for bot_config in config.bots}
   # config.yaml bots first; ui-added ones can't take a config bot's name
   added = [bot_config for bot_config in ui_bots.load() if bot_config.name not in from_config]
@@ -266,6 +269,8 @@ def create_app(config: AppConfig) -> FastAPI:
     "POST /api/manage/shares/{share_id}/link": recovery_action,
     "DELETE /api/manage/shares/{share_id}": "revoke share link",
     "PUT /api/settings": "change settings",
+    "POST /api/manage/themes": "add theme",
+    "DELETE /api/manage/themes/{theme_id}": "remove theme",
     "POST /api/update": "update NFIForge",
   }
 
@@ -1283,6 +1288,34 @@ def create_app(config: AppConfig) -> FastAPI:
   @app.get("/api/settings")
   async def get_settings():
     return store.settings
+
+  # colour themes (themes.py): read from disk each time, so a file dropped in the folder shows on the next load
+  @app.get("/api/themes")
+  async def themes_list():
+    found, problems = await asyncio.to_thread(themes.load)
+    return {"themes": found, "problems": problems}
+
+  @app.post("/api/manage/themes")
+  async def themes_add(request: Request):
+    body = await request.body()
+    if len(body) > THEME_BYTES:
+      raise HTTPException(413, f"a theme file is at most {THEME_BYTES // 1024} KB")
+    try:
+      raw = json.loads(body)
+    except ValueError as e:
+      raise HTTPException(422, "not valid json") from e
+    if isinstance(raw, dict) and isinstance(raw.get("id"), str):
+      request.state.audit_target = raw["id"][:40]
+    try:
+      return await asyncio.to_thread(themes.add, raw)
+    except ThemeError as e:
+      raise HTTPException(422, str(e)) from e
+
+  @app.delete("/api/manage/themes/{theme_id}")
+  async def themes_drop(theme_id: str):
+    if not await asyncio.to_thread(themes.remove, theme_id):
+      raise HTTPException(404, "no such theme (built-in themes can't be removed)")
+    return {"ok": True}
 
   # dashboard's own settings, not a trading action, so not behind write_actions
   @app.put("/api/settings")

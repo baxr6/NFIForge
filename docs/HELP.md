@@ -332,6 +332,7 @@ them.
 | Public dashboard | choose, preview and publish the bots shown at `/live` (admins, with `dashboard.enabled`) |
 | Share links | make and revoke links (admins) |
 | General | local time zone, when the trading day starts, and ISO 4217 display currency for USDT equity and P&L |
+| Appearance | theme, light or dark, colour-blind safe colours; adding and removing themes (admins). See [Themes](#themes) |
 | Alerts | the alert levels above, keep trade events, desktop pop-ups |
 | Gauges | which risk / BTC RSI gauges Trading shows and which bot gauges Bot Health shows; warn / danger levels for all (the Server page always shows the machine's) |
 
@@ -350,6 +351,51 @@ Some settings live only in `config.yaml` and need a restart:
 | `btcgate` | `enabled`, `memory_mb` |
 | `dashboard` | `enabled`: the public dashboard at `/live` |
 | `bots` | bots defined in the file |
+
+### Themes
+
+A theme changes NFIForge's colours. Three come built in: NFIForge Dark (the standard look), NFIForge Light and NFIForge
+High Contrast (dark and light). Pick one under Settings, Appearance. It applies on every device, like other settings.
+**Follow the device** switches between a theme's light and dark looks with the phone or computer.
+
+Sign-in, the trade confirm step and the gauge faces always keep the standard colours, so a theme can't change how a
+live trade's confirmation looks.
+
+A theme is a `.json` file of colours, nothing else: no CSS, scripts or web addresses. To make one, download a theme
+under Settings, Appearance, change the colours and the `id`, then add it back there (choose the file or paste it).
+Admins can also put files in the `themes/` folder inside the data folder (see [Data and backups](#data-and-backups));
+the list picks them up when Settings is opened again.
+
+```json
+{
+  "nfiforgeTheme": 1,
+  "id": "solar-night",
+  "name": "Solar Night",
+  "author": "you",
+  "modes": {
+    "dark": {
+      "void": "#14110d", "panel": "#1e1a14", "text": "#f3ead8",
+      "green": "#8fd16a", "red": "#ef6f5e", "amber": "#f0b44c",
+      "brand-a": "#e08a3c", "brand-b": "#d9b35e"
+    }
+  },
+  "radius": 4
+}
+```
+
+| key | meaning |
+|---|---|
+| `nfiforgeTheme` | always `1` for now. A file for a newer NFIForge is refused, not half used |
+| `id` | lowercase letters, digits and dashes, up to 40. `nfiforge-` is kept for the built-in themes |
+| `name`, `author`, `license`, `description` | shown in Settings; optional except `name` |
+| `modes` | `dark`, `light` or both. Each needs `void` (page background), `panel`, `text`, `green` (up), `red` (down), `amber` (warnings) and `brand-a` / `brand-b` (accents) |
+| optional colours | `panel-raised`, `panel-hover`, `line`, `line-bright`, `text-dim`, `text-faint`, `green-dim`, `amber-dim`, `red-dim`, and the see-through `green-glow`, `amber-glow`, `red-glow`, `brand-glow`. Left out, they're mixed from the colours above |
+| `colorBlind` | per mode, the `green` and `red` to use when colour-blind safe colours are on. Left out, the built-in blue and orange are used |
+| `radius` | corner rounding in whole pixels, 0 to 16 |
+
+Colours are written `#rgb` or `#rrggbb` (glows may add two digits of see-through, `#rrggbbaa`). A theme is refused when
+its text is hard to read (below 4.5:1 against the page and panels) or up and down are hard to see (below 3:1 against
+panels). Smaller issues, such as up and down that differ only in hue, are listed as warnings under the theme.
 
 ## NFI extras
 
@@ -493,6 +539,7 @@ The data folder holds:
 | `nfiforge.db` | accounts and sessions, notifications and actions, equity, server and loop-time history, MFE / MAE results, push subscriptions |
 | `settings.json` | the Settings page |
 | `bots.json` | bots added in Manage Bots, with their logins |
+| `themes/` | themes added in Settings, Appearance |
 | `vapid.pem` | the push signing key; losing it means every phone has to turn push on again |
 | `btcgate/` | BTCGate's settings, keys, databases and worker log |
 

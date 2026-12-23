@@ -20,7 +20,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="h-full grid place-items-center p-4">
+  <div class="stock h-full grid place-items-center p-4 bg-void">
     <form class="panel p-6 w-full max-w-sm space-y-4" @submit.prevent="submit">
       <div class="flex items-center gap-2">
         <img src="/logo.png" alt="" class="h-6 w-6" style="filter: drop-shadow(0 0 6px var(--brand-glow))" />

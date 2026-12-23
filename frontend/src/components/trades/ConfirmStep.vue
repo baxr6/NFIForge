@@ -20,7 +20,7 @@ async function go() {
 </script>
 
 <template>
-  <div class="rounded-md border p-3 space-y-2 text-sm" :class="live ? 'border-down/60 bg-[var(--red-dim)]' : 'border-line bg-raised'">
+  <div class="stock rounded-md border p-3 space-y-2 text-sm" :class="live ? 'border-down/60 bg-[var(--red-dim)]' : 'border-line bg-raised'">
     <div class="font-semibold" :class="live ? 'text-down' : ''">{{ live ? "Live bot: real money" : "Check and send" }}</div>
     <div v-for="line in lines" :key="line" class="num">{{ line }}</div>
     <p v-if="warn" class="text-xs text-warn">{{ warn }}</p>

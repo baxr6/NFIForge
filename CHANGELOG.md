@@ -3,6 +3,11 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Themes: pick a colour theme under Settings, Appearance, with light, dark or follow the device. NFIForge Light and NFIForge High Contrast come built in next to the standard look. Admins can add their own themes as `.json` files of colours, and download any theme to start one (Help, Themes). Themes are colours only, so a theme file can't run code or load anything from the internet. Sign-in, the trade confirm step and the gauge faces keep the standard colours.
+- Charts now redraw when the colours change, including the colour-blind switch, instead of on the next reload.
+
 ## 1.5.0 (2026-12-22)
 
 - Sharing: admins can copy or open a saved share link again from Settings, with **Copy link** and **Open in new tab** next to Revoke. New links keep a copy of their code encrypted with the bot password key, so this only works when that key is readable by NFIForge alone (mode 600). Links made before this, or while the key is readable by others, still work but stay one-time: save them when made.
