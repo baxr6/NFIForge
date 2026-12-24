@@ -373,8 +373,8 @@ theme, adding is refused rather than overwriting it: rename or remove that one f
 | background | `background.png`, `.jpg` or `.webp` | behind the pages, under a veil of the theme's page colour |
 | tab icon | `icon.png`, `.jpg` or `.webp` | the browser tab |
 
-For an example with all three pictures, add [neon-dusk.zip](themes/neon-dusk.zip) (Neon Dusk: a synthwave sunset over
-a neon candle chart) under Settings, General, Appearance, then pick it.
+For an example with all three pictures, add [paper.zip](themes/paper.zip) (Paper: clean and light like today's most
+popular WordPress themes, with a dark look too) under Settings, General, Appearance, then pick it.
 
 Pictures must be real PNG, JPG or WebP files of 1 MB or less (file names in any case); SVG isn't accepted. NFIForge serves them itself, so a
 theme never loads anything from the internet. A phone's home-screen icon stays the standard one.

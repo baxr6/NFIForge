@@ -173,9 +173,9 @@ def test_gauge_colours_that_are_hard_to_read_warn():
 
 def test_example_theme_in_docs_imports_clean(tmp_path):
   # the example linked from Help stays valid as the rules change
-  example = Path(__file__).parents[2] / "docs/themes/neon-dusk.zip"
+  example = Path(__file__).parents[2] / "docs/themes/paper.zip"
   added = themes.Themes(tmp_path).add({"zip": base64.b64encode(example.read_bytes()).decode()})
-  assert added["id"] == "neon-dusk" and added["warnings"] == []
+  assert added["id"] == "paper" and added["warnings"] == []
   assert set(added["images"]) == {"logo", "background", "icon"}
 
 
