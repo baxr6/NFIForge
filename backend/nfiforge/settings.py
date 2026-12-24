@@ -15,7 +15,7 @@ from nfiforge.fx import CURRENCIES
 
 class GaugeSetting(BaseModel):
   enabled: bool = True
-  style: Literal["analog", "segment", "trend", "bar"] | None = None  # None = the gauge's own default look
+  style: Literal["analog", "segment", "trend", "ring"] | None = None  # None = the gauge's own default look
   warn: float | None = None
   danger: float | None = None
 

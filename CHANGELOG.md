@@ -5,7 +5,7 @@ Update an install with `./install.sh --update`.
 
 ## Unreleased
 
-- Gauges: a fourth look, **Bar** (Settings, Gauges). A flat card with the number over a thin bar, like a usage meter. Warn and danger levels show as ticks on the bar, and the number turns amber or red once it passes them. When every gauge in the Trading cluster uses it, the cards are half as tall so more fit.
+- Gauges: a fourth look, **Ring** (Settings, Gauges). The number sits on a solid disc inside a thick ring that fills clockwise from the top, like a percentage circle. Ring and disc take the zone colour (green, amber, red), and warn and danger levels show as ticks across the ring.
 
 ## 1.6.1 (2026-12-24)
 
