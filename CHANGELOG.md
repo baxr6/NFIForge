@@ -3,7 +3,11 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.6.1 (2026-12-24)
+
+- Gauges: a third look, **Trend**, next to Analog and Digital (Settings, Gauges). It shows the number with a small chart of the last hour and how much it moved, such as `+0.4 in 23m`, so you can see drawdown or loop time creeping up. Warn and danger levels show as dashed lines. The chart is kept in the browser: it starts again after a reload, and time the page was closed shows as a gap.
+
+## 1.6.0 (2026-12-24)
 
 - Settings: the page is split into tabs (General, Alerts, Gauges, Sharing, Account, Order flow) instead of one long page. Each tab has its own address, such as `/settings/alerts`, so links and the back button land on it. On a phone the tabs swipe sideways.
 - Theme system: pick a theme under Settings, General, Appearance, with light, dark or follow the device. NFIForge Light and NFIForge High Contrast come built in next to the standard look. Admins can add their own themes: colours, plus a logo, background picture and browser tab icon if wanted, as a `.zip` of a theme folder or a single `.json`. Any theme can be downloaded to start one, and Help, Themes has an example with pictures, Neon Dusk. A theme holds only colours and pictures that NFIForge serves itself, so it can't run code or load anything from the internet. Gauges follow the theme too, warn and danger zones included. Sign-in and the trade confirm step keep the standard look.
