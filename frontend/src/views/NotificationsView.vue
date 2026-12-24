@@ -32,7 +32,7 @@ async function allow() { if ("Notification" in window) perm.value = await Notifi
   <div class="space-y-3">
     <div class="flex flex-wrap items-baseline gap-3">
       <h1 class="text-xl font-semibold">Notifications</h1>
-      <span class="text-sm text-dim">alert levels in <RouterLink to="/settings" class="text-brand-b hover:underline">Settings</RouterLink></span>
+      <span class="text-sm text-dim">alert levels in <RouterLink to="/settings/alerts" class="text-brand-b hover:underline">Settings</RouterLink></span>
       <span v-if="settings.s?.alerts.browser && perm !== 'granted'" class="text-xs text-warn">
         desktop pop-ups are on but this browser {{ perm === "denied" ? "blocks them" : "hasn't allowed them" }}
         <button v-if="perm === 'default'" class="underline ml-1" @click="allow">allow</button></span>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
+import { computed, nextTick, onMounted, ref, watch } from "vue"
+import { useRoute } from "vue-router"
 import AccountSection from "@/components/settings/AccountSection.vue"
 import AppearanceSection from "@/components/settings/AppearanceSection.vue"
 import AuditSection from "@/components/settings/AuditSection.vue"
@@ -16,6 +17,30 @@ import { useSettings } from "@/stores/settings"
 // settings saved on the server: same on every device
 const settings = useSettings()
 const auth = useAuth()
+const route = useRoute()
+
+// one tab at a time, named in the address (/settings/alerts) so links and the back button land on it
+const tabs = computed(() => [
+  { id: "general", label: "General" },
+  { id: "alerts", label: "Alerts" },
+  { id: "gauges", label: "Gauges" },
+  ...(auth.isAdmin ? [{ id: "sharing", label: "Sharing" }] : []),
+  { id: "account", label: auth.isAdmin ? "Account & users" : "Account" },
+  ...(features.orderflow ? [{ id: "orderflow", label: "Order flow" }] : []),
+])
+const tab = computed(() => {
+  const asked = String(route.params.tab ?? "")
+  return tabs.value.some((one) => one.id === asked) ? asked : "general"
+})
+// tabs saved on the server, where a viewer only looks
+const shared = computed(() => ["general", "alerts", "gauges", "orderflow"].includes(tab.value))
+// phones: the picked tab slides into view in the strip
+const strip = ref<HTMLElement | null>(null)
+watch([tab, strip], async () => {
+  await nextTick()
+  const on = strip.value?.querySelector<HTMLElement>('[aria-current="page"]')
+  if (strip.value && on) strip.value.scrollLeft = on.offsetLeft - (strip.value.clientWidth - on.offsetWidth) / 2
+}, { immediate: true })
 const currencies = ref<{ code: string; label: string }[]>([])
 const currenciesFailed = ref(false)
 onMounted(async () => {
@@ -52,17 +77,22 @@ function num(value: string) {
         {{ settings.error ? "✕ not saved" : settings.saving ? "Saving…" : settings.savedAt ? `✓ Saved ${settings.savedAt.toLocaleTimeString("en-GB")}` : "changes save automatically" }}
       </span>
     </div>
+    <nav ref="strip" class="tabs" aria-label="Settings sections">
+      <RouterLink v-for="one in tabs" :key="one.id" :to="`/settings/${one.id}`" class="tab"
+        :class="{ on: tab === one.id }" :aria-current="tab === one.id ? 'page' : undefined">{{ one.label }}</RouterLink>
+    </nav>
     <div v-if="settings.error" class="panel p-3 text-sm text-down">{{ settings.error }}</div>
-    <div v-if="!auth.isAdmin" class="panel p-3 text-sm text-dim">You're a viewer: settings below are shown, but only an admin can change them.</div>
+    <div v-if="!auth.isAdmin && shared" class="panel p-3 text-sm text-dim">You're a viewer: these settings are shown, but only an admin can change them.</div>
 
-    <AccountSection />
-    <PhoneAlerts />
-    <UsersSection v-if="auth.isAdmin" />
-    <SharesSection v-if="auth.isAdmin" />
-    <AuditSection v-if="auth.isAdmin" />
+    <template v-if="tab === 'account'">
+      <AccountSection />
+      <UsersSection v-if="auth.isAdmin" />
+      <AuditSection v-if="auth.isAdmin" />
+    </template>
+    <SharesSection v-if="tab === 'sharing' && auth.isAdmin" />
 
-    <fieldset v-if="settings.s" :disabled="!auth.isAdmin" class="space-y-4 disabled:opacity-70">
-      <section class="panel p-4">
+    <fieldset v-if="settings.s && shared" :disabled="!auth.isAdmin" class="space-y-4 disabled:opacity-70">
+      <section v-if="tab === 'general'" class="panel p-4">
         <div class="panel-title mb-3">General</div>
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="text-sm text-dim">Times shown in
@@ -90,9 +120,9 @@ function num(value: string) {
         </div>
       </section>
 
-      <AppearanceSection />
+      <AppearanceSection v-if="tab === 'general'" />
 
-      <section class="panel p-4">
+      <section v-if="tab === 'alerts'" class="panel p-4">
         <div class="panel-title">Alerts</div>
         <p class="text-xs text-dim mt-1 mb-3">nfiforge checks every bot every 15 s and raises an alert while one of these holds; they show on the
           Notifications page with a count in the menu</p>
@@ -126,7 +156,7 @@ function num(value: string) {
         </div>
       </section>
 
-      <section class="panel p-4">
+      <section v-if="tab === 'gauges'" class="panel p-4">
         <div class="panel-title">Gauges</div>
         <p class="text-xs text-dim mt-1 mb-3">switch each gauge on or off; warn / danger set where the amber and red zones start</p>
         <div v-for="grp in groups" :key="grp.g" class="mb-4 last:mb-0">
@@ -158,8 +188,38 @@ function num(value: string) {
         </div>
       </section>
 
-      <OrderflowSection v-if="features.orderflow" />
+      <OrderflowSection v-if="tab === 'orderflow' && features.orderflow" />
     </fieldset>
+    <!-- this device's push alerts: not a server setting, a viewer can switch them on too -->
+    <PhoneAlerts v-if="tab === 'alerts'" />
   </div>
 </template>
+
+<style scoped>
+/* tabs along the top, sideways swipe on a phone when they don't fit */
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-bright) transparent;
+  overscroll-behavior-x: contain;
+}
+.tab {
+  flex: none;
+  white-space: nowrap;
+  padding: 8px 12px;
+  margin-bottom: -1px;
+  font-size: 14px;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+}
+.tab:hover { color: var(--text); }
+.tab.on { color: var(--text); border-bottom-color: var(--brand-b); }
+@media (pointer: coarse) and (max-width: 767px) {
+  .tab { display: flex; align-items: center; min-height: 44px; }
+}
+</style>
 

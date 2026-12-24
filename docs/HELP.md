@@ -322,19 +322,16 @@ Alerts can reach you three ways:
 ## Settings
 
 Settings are saved on the server automatically and are the same on every device. Viewers can see them but not change
-them.
+them. The page has tabs; each has its own address, such as `/settings/alerts`.
 
-| section | what it holds |
+| tab | what it holds |
 |---|---|
-| Account | your password; sign out every device |
-| Phone alerts | push on this device, test message |
-| Users | add, remove and change role (admins) |
-| Public dashboard | choose, preview and publish the bots shown at `/live` (admins, with `dashboard.enabled`) |
-| Share links | make and revoke links (admins) |
-| General | local time zone, when the trading day starts, and ISO 4217 display currency for USDT equity and P&L |
-| Appearance | theme, light or dark, colour-blind safe colours; adding and removing themes (admins). See [Themes](#themes) |
-| Alerts | the alert levels above, keep trade events, desktop pop-ups |
+| General | local time zone, when the trading day starts, ISO 4217 display currency for USDT equity and P&L; Appearance: theme, light or dark, colour-blind safe colours, adding and removing themes (admins), see [Themes](#themes) |
+| Alerts | the alert levels above, keep trade events, desktop pop-ups; Phone alerts: push on this device, test message |
 | Gauges | which risk / BTC RSI gauges Trading shows and which bot gauges Bot Health shows; warn / danger levels for all (the Server page always shows the machine's) |
+| Sharing | share links: make, copy and revoke; Public dashboard: choose, preview and publish the bots shown at `/live` (with `dashboard.enabled`). Admins only |
+| Account | your password; sign out every device. Admins also see Users (add, remove, change role) and the Audit log |
+| Order flow | the order flow worker's options, when order flow is on |
 
 Trading shows the converted equity below the main USDT value. For currencies without a configured direct USDT market,
 the estimate uses the USDT/USD market rate and a Frankfurter reference rate, with the reference date shown on the card.
@@ -355,14 +352,14 @@ Some settings live only in `config.yaml` and need a restart:
 ### Themes
 
 A theme changes NFIForge's colours. Three come built in: NFIForge Dark (the standard look), NFIForge Light and NFIForge
-High Contrast (dark and light). Pick one under Settings, Appearance. It applies on every device, like other settings.
+High Contrast (dark and light). Pick one under Settings, General, Appearance. It applies on every device, like other settings.
 **Follow the device** switches between a theme's light and dark looks with the phone or computer.
 
 Sign-in, the trade confirm step and the gauge faces always keep the standard colours, so a theme can't change how a
 live trade's confirmation looks.
 
 A theme is a folder: a `theme.json` file of colours, plus a logo, a background picture and a browser tab icon if you
-want them. It holds nothing else: no CSS, scripts or web addresses. To make one, download a theme under Settings,
+want them. It holds nothing else: no CSS, scripts or web addresses. To make one, download a theme under Settings, General,
 Appearance (you get a `.zip` of its folder), change the colours and the `id`, add or swap the pictures, zip the folder
 and add it back there. A theme with no pictures can also be a single `.json` file, chosen or pasted. Admins can also
 put theme folders or `.json` files in the `themes/` folder inside the data folder (see
@@ -551,7 +548,7 @@ The data folder holds:
 | `nfiforge.db` | accounts and sessions, notifications and actions, equity, server and loop-time history, MFE / MAE results, push subscriptions |
 | `settings.json` | the Settings page |
 | `bots.json` | bots added in Manage Bots, with their logins |
-| `themes/` | themes added in Settings, Appearance, with their pictures |
+| `themes/` | themes added in Settings, General, Appearance, with their pictures |
 | `vapid.pem` | the push signing key; losing it means every phone has to turn push on again |
 | `btcgate/` | BTCGate's settings, keys, databases and worker log |
 
