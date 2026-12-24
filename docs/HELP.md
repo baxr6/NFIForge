@@ -363,7 +363,9 @@ want them. It holds nothing else: no CSS, scripts or web addresses. To make one,
 Appearance (you get a `.zip` of its folder), change the colours and the `id`, add or swap the pictures, zip the folder
 and add it back there. A theme with no pictures can also be a single `.json` file, chosen or pasted. Admins can also
 put theme folders or `.json` files in the `themes/` folder inside the data folder (see
-[Data and backups](#data-and-backups)); the list picks them up when Settings is opened again.
+[Data and backups](#data-and-backups)); the list picks them up when Settings is opened again. Adding a theme whose `id`
+you added before replaces it. If a folder or `.json` file in `themes/` already has that name but holds a different
+theme, adding is refused rather than overwriting it: rename or remove that one first.
 
 | picture | file name in the folder | where it shows |
 |---|---|---|
@@ -374,7 +376,7 @@ put theme folders or `.json` files in the `themes/` folder inside the data folde
 For an example with all three pictures, add [neon-dusk.zip](themes/neon-dusk.zip) (Neon Dusk: a synthwave sunset over
 a neon candle chart) under Settings, General, Appearance, then pick it.
 
-Pictures must be real PNG, JPG or WebP files of 1 MB or less; SVG isn't accepted. NFIForge serves them itself, so a
+Pictures must be real PNG, JPG or WebP files of 1 MB or less (file names in any case); SVG isn't accepted. NFIForge serves them itself, so a
 theme never loads anything from the internet. A phone's home-screen icon stays the standard one.
 
 ```json

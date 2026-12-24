@@ -24,7 +24,7 @@ MODES = ("dark", "light")
 TEXT = {"name": 40, "author": 60, "license": 40, "description": 200}
 IMAGE_SLOTS = ("logo", "background", "icon")
 IMAGE_BYTES = 1024 * 1024
-UPLOAD_BYTES = 4 * 1024 * 1024  # an import: base64 of a zip with three full-size images and theme.json
+UPLOAD_BYTES = 5 * 1024 * 1024  # an import: base64 (4 / 3 bigger) of a zip with three full-size images and theme.json
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 # a theme must give these for each mode it has; the rest are worked out from them when left out
@@ -191,10 +191,13 @@ def parse(raw: Any, *, builtin: bool = False) -> dict:
   modes = raw.get("modes")
   if not isinstance(modes, dict) or not modes.keys() & set(MODES):
     raise ThemeError('modes: needs "dark", "light" or both')
-  blind = raw.get("colorBlind") or {}
+  blind = raw.get("colorBlind")
+  blind = {} if blind is None else blind
   if not isinstance(blind, dict):
     raise ThemeError("colorBlind: expected an object")
   out["modes"], out["colorBlind"] = {}, {}
+  for key in modes.keys() - set(MODES):
+    warnings.append(f"modes: unknown mode {key!r} skipped")
   for mode in MODES:
     if mode not in modes:
       continue
@@ -202,7 +205,8 @@ def parse(raw: Any, *, builtin: bool = False) -> dict:
     if missing := [token for token in BASE if token not in given]:
       raise ThemeError(f"modes.{mode}: missing {', '.join(missing)}")
     colours = _fill(given)
-    _check(mode, colours, warnings, strict=True)
+    found: list[str] = []
+    _check(mode, colours, found, strict=True)
     # colour-blind up / down: the theme's own, else the built-in blue / orange for this mode; glows and dims
     # not given are worked out again from the new up / down
     own = _tokens(f"colorBlind.{mode}", blind.get(mode, {}), UP_DOWN, warnings)
@@ -210,8 +214,12 @@ def parse(raw: Any, *, builtin: bool = False) -> dict:
     own = own or {"green": fallback["green"], "red": fallback["red"]}
     if missing := [token for token in ("green", "red") if token not in own]:
       raise ThemeError(f"colorBlind.{mode}: missing {', '.join(missing)}")
-    swapped = _fill({token: colours[token] for token in BASE} | own)
-    _check(f"{mode} colour-blind", swapped, warnings, strict=False)
+    swapped = _fill({token: value for token, value in colours.items() if token not in UP_DOWN} | own)
+    # the colour-blind pass runs every check again: keep only what the new up / down change
+    blind_found: list[str] = []
+    _check(f"{mode} colour-blind", swapped, blind_found, strict=False)
+    seen = {warning.split(": ", 1)[1] for warning in found}
+    warnings += found + [warning for warning in blind_found if warning.split(": ", 1)[1] not in seen]
     out["modes"][mode] = colours
     out["colorBlind"][mode] = {token: swapped[token] for token in UP_DOWN}
   for key in blind.keys() - set(MODES):
@@ -279,6 +287,16 @@ def _unzip(text: Any) -> tuple[Any, dict[str, tuple[bytes, str]]]:
   return raw, images
 
 
+def _id_in(path: Path) -> str | None:
+  # the id a theme file or folder gives, None when it can't be read
+  file = path / "theme.json" if path.is_dir() else path
+  try:
+    raw = json.loads(file.read_text(encoding="utf-8")) if file.stat().st_size <= MAX_BYTES else None
+  except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    return None
+  return raw["id"] if isinstance(raw, dict) and isinstance(raw.get("id"), str) else None
+
+
 class Themes:
   def __init__(self, data_dir: str | Path) -> None:
     self.folder = Path(data_dir) / "themes"
@@ -286,7 +304,9 @@ class Themes:
   def _images(self, theme: dict, folder: Path) -> None:
     # a folder theme's images: one file per slot, checked to be a real image under the size cap
     for slot in IMAGE_SLOTS:
-      files = sorted(path for path in folder.glob(f"{slot}.*") if path.suffix.lower() in IMAGE_SUFFIXES)
+      # any case: Logo.PNG is the logo too
+      named = (path for path in folder.iterdir() if path.stem.lower() == slot)
+      files = sorted(path for path in named if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES)
       if not files:
         continue
       if len(files) > 1:
@@ -335,7 +355,7 @@ class Themes:
 
   def add(self, raw: Any) -> dict:
     # an imported theme (json, or {"zip": base64} for a folder with images): checked, then saved as the
-    # folder <id>/; a theme of the same id that came from here is replaced
+    # folder <id>/; a theme of the same id that came from here is replaced, and the reply says so
     images: dict[str, tuple[bytes, str]] = {}
     if isinstance(raw, dict) and raw.keys() == {"zip"}:
       raw, images = _unzip(raw["zip"])
@@ -344,6 +364,17 @@ class Themes:
     mine = (f"{theme_id}.json", f"{theme_id}/")
     if any(other["id"] == theme_id and other.get("file") not in mine for other in self.load()[0]):
       raise ThemeError(f"id {theme_id!r} is already used by another theme")
+    # <id>/ and <id>.json are replaced only when they hold this same id; anything else there (another theme
+    # put in by hand under this name, a file that can't be read) stays and the import is refused
+    replaced = False
+    for name in mine:
+      path = self.folder / name.rstrip("/")
+      if not path.exists():
+        continue
+      if (held := _id_in(path)) != theme_id:
+        what = f"the theme {held!r}" if held else "something that isn't a theme file"
+        raise ThemeError(f"themes/{name} holds {what}: rename or remove it first")
+      replaced = True
     self.folder.mkdir(parents=True, exist_ok=True)
     temp = self.folder / f".{theme_id}.new"
     shutil.rmtree(temp, ignore_errors=True)
@@ -354,7 +385,7 @@ class Themes:
     shutil.rmtree(self.folder / theme_id, ignore_errors=True)
     (self.folder / f"{theme_id}.json").unlink(missing_ok=True)
     temp.rename(self.folder / theme_id)
-    return self.find(theme_id) or theme
+    return (self.find(theme_id) or theme) | {"replaced": replaced}
 
   def image(self, theme_id: str, slot: str) -> tuple[bytes, str] | None:
     theme = self.find(theme_id) if slot in IMAGE_SLOTS else None

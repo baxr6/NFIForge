@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -269,13 +270,20 @@ async def test_theme_routes(tmp_path):
       "/api/manage/themes", content=b" " * (themes.UPLOAD_BYTES + 1), headers={"content-type": "application/json"}
     )
     assert big.status_code == 413
+
+    async def chunks():  # no length given: refused once the cap is passed, not read to the end
+      for _ in range(themes.UPLOAD_BYTES // 65536 + 2):
+        yield b" " * 65536
+
+    streamed = await admin.post("/api/manage/themes", content=chunks(), headers={"content-type": "application/json"})
+    assert streamed.status_code == 413
     ok = await admin.post("/api/manage/themes", json=_theme())
-    assert ok.status_code == 200 and ok.json()["id"] == "solar-night"
+    assert ok.status_code == 200 and ok.json()["id"] == "solar-night" and ok.json()["replaced"] is False
     assert "solar-night" in [t["id"] for t in (await viewer.get("/api/themes")).json()["themes"]]
 
     upload = _zip({"theme.json": json.dumps(_theme()).encode(), "logo.png": PNG})
     with_logo = await admin.post("/api/manage/themes", json=upload)
-    assert with_logo.status_code == 200
+    assert with_logo.status_code == 200 and with_logo.json()["replaced"] is True
     logo = await viewer.get(with_logo.json()["images"]["logo"])
     assert logo.status_code == 200 and logo.content == PNG and logo.headers["content-type"] == "image/png"
     assert logo.headers["x-content-type-options"] == "nosniff"
@@ -292,3 +300,57 @@ async def test_theme_routes(tmp_path):
     assert (await admin.delete("/api/manage/themes/solar-night")).status_code == 200
     actions = [(e["action"], e["target"]) for e in app.state.db.audit()]
     assert ("add theme", "solar-night") in actions and ("remove theme", "solar-night") in actions
+    assert ("add theme", "solar-night (zip)") in actions
+
+
+def test_colour_blind_check_uses_the_themes_own_colours():
+  # the theme's own gauge face, not one worked out from the base colours: the colour-blind red is lost on it
+  blind = {"dark": {"green": "#5ec8f0", "red": "#f2703f"}}
+  theme = themes.parse(_theme(modes={"dark": {**DARK, "gauge-face": "#e06030"}}, colorBlind=blind))
+  assert any(warning.startswith("dark colour-blind: red on gauge-face") for warning in theme["warnings"])
+  # a check that up / down don't change is listed once, not again for colour-blind
+  dim = themes.parse(_theme(modes={"dark": {**DARK, "amber": "#3a3000"}}))
+  assert len([warning for warning in dim["warnings"] if "amber on panel" in warning]) == 1
+
+
+def test_nothing_skipped_silently():
+  theme = themes.parse(_theme(modes={"dark": dict(DARK), "auto": dict(DARK)}))
+  assert "modes: unknown mode 'auto' skipped" in theme["warnings"]
+  with pytest.raises(themes.ThemeError, match="colorBlind: expected an object"):
+    themes.parse(_theme(colorBlind=[]))
+  assert themes.parse(_theme(colorBlind=None))["colorBlind"]["dark"]["green"] == "#5ec8f0"
+
+
+def test_picture_names_in_any_case(tmp_path):
+  store = themes.Themes(tmp_path)
+  (store.folder / "solar-night").mkdir(parents=True)
+  (store.folder / "solar-night" / "theme.json").write_text(json.dumps(_theme()))
+  (store.folder / "solar-night" / "Logo.PNG").write_bytes(PNG)
+  assert set(store.find("solar-night")["images"]) == {"logo"}
+  assert store.image("solar-night", "logo") == (PNG, "image/png")
+
+
+def test_import_never_overwrites_another_theme(tmp_path):
+  store = themes.Themes(tmp_path)
+  # a folder put in by hand under one name holding a theme with another id
+  (store.folder / "solar-night").mkdir(parents=True)
+  (store.folder / "solar-night" / "theme.json").write_text(json.dumps(_theme(id="hand-made")))
+  with pytest.raises(themes.ThemeError, match="themes/solar-night/ holds the theme 'hand-made'"):
+    store.add(_theme())
+  assert store.find("hand-made") is not None
+  # a file of that name that isn't a working theme stays too
+  (store.folder / "other.json").write_text("{ half edited")
+  with pytest.raises(themes.ThemeError, match="other.json holds something that isn't a theme file"):
+    store.add(_theme(id="other"))
+  assert (store.folder / "other.json").read_text() == "{ half edited"
+  # the same theme again is replaced, and says so
+  assert store.add(_theme(id="mine"))["replaced"] is False
+  again = store.add(_theme(id="mine", name="Mine 2"))
+  assert again["replaced"] is True and again["name"] == "Mine 2"
+
+
+def test_biggest_theme_fits_the_upload_cap():
+  # three pictures at the size limit (pictures don't compress) plus theme.json, sent as base64 json
+  images = {f"{slot}.png": PNG[:8] + os.urandom(themes.IMAGE_BYTES - 8) for slot in themes.IMAGE_SLOTS}
+  upload = _zip({"theme.json": json.dumps(_theme()).encode(), **images})
+  assert len(json.dumps(upload)) <= themes.UPLOAD_BYTES

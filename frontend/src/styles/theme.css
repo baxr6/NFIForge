@@ -50,7 +50,8 @@
 
 .stock { color: var(--text); color-scheme: dark; }
 
-@theme {
+/* inline: utilities read the colour where they're used, so .stock and other local colours reach bg-void, text-ink, ... */
+@theme inline {
   --color-void: var(--void);
   --color-panel: var(--panel);
   --color-raised: var(--panel-raised);

@@ -25,6 +25,8 @@ async function readFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
+  // cleared so choosing the same file again (after editing it) reads it again
+  input.value = ""
   if (!file.name.toLowerCase().endsWith(".zip")) {
     zip.value = null
     pasted.value = await file.text()
@@ -35,7 +37,6 @@ async function readFile(event: Event) {
   for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
   zip.value = { name: file.name, data: btoa(binary) }
   pasted.value = ""
-  input.value = ""
 }
 
 async function add() {
@@ -50,7 +51,7 @@ async function add() {
       message.value = typeof answer.detail === "string" ? answer.detail : `not added (${response.status})`
       return
     }
-    message.value = `Added ${answer.name}.` + (answer.warnings.length ? ` ${answer.warnings.length} warning(s) below.` : "")
+    message.value = `${answer.replaced ? "Replaced" : "Added"} ${answer.name}.` + (answer.warnings.length ? ` ${answer.warnings.length} warning(s) below.` : "")
     pasted.value = ""
     zip.value = null
     await loadThemes()

@@ -74,16 +74,16 @@ const change = computed(() => {
   <svg :width="size" :height="size" viewBox="0 0 200 200" class="select-none" role="img" :aria-label="`${label} ${text} ${unit}, ${change}`">
     <defs>
       <radialGradient :id="`${id}f`" cx="0.5" cy="0.4" r="0.65">
-        <stop offset="0" stop-color="#10151b" />
-        <stop offset="1" stop-color="#020304" />
+        <stop offset="0" style="stop-color: var(--gauge-face)" stop-opacity="0.75" />
+        <stop offset="1" style="stop-color: var(--gauge-face)" stop-opacity="0" />
       </radialGradient>
       <filter :id="`${id}g`" x="-30%" y="-30%" width="160%" height="160%">
         <feGaussianBlur stdDeviation="2" result="b" />
         <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
       </filter>
       <linearGradient :id="`${id}w`" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#000" />
-        <stop offset="1" stop-color="#0b1118" />
+        <stop offset="0" style="stop-color: var(--gauge-edge)" />
+        <stop offset="1" style="stop-color: var(--gauge-face)" stop-opacity="0.55" />
       </linearGradient>
       <linearGradient :id="`${id}a`" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" :style="{ stopColor: color }" stop-opacity="0.38" />
@@ -93,16 +93,18 @@ const change = computed(() => {
     </defs>
 
     <ChromeBezel layer="back" />
+    <circle cx="100" cy="100" r="85" fill="var(--gauge-edge)" />
     <circle cx="100" cy="100" r="85" :fill="`url(#${id}f)`" />
 
-    <text x="100" y="60" text-anchor="middle" fill="#f2f4f7" font-family="IBM Plex Sans" font-weight="600" font-size="11" letter-spacing="1.5">{{ label.toUpperCase() }}</text>
+    <text x="100" y="60" text-anchor="middle" fill="var(--gauge-ink)" font-family="IBM Plex Sans" font-weight="600" font-size="11" letter-spacing="1.5">{{ label.toUpperCase() }}</text>
     <text x="100" y="94" text-anchor="middle" font-family="IBM Plex Mono" font-weight="600" :filter="`url(#${id}g)`">
-      <tspan :fill="color" font-size="26">{{ text }}</tspan><tspan fill="#8695a7" font-size="9" dx="3">{{ unit }}</tspan>
+      <tspan :fill="color" font-size="26">{{ text }}</tspan><tspan fill="var(--gauge-ink)" fill-opacity="0.55" font-size="9" dx="3">{{ unit }}</tspan>
     </text>
 
-    <rect x="40" y="103" width="120" height="44" rx="5" :fill="`url(#${id}w)`" stroke="#1f2833" stroke-width="1.2" />
+    <rect x="40" y="103" width="120" height="44" rx="5" fill="var(--gauge-edge)" />
+    <rect x="40" y="103" width="120" height="44" rx="5" :fill="`url(#${id}w)`" stroke="var(--gauge-ink)" stroke-opacity="0.12" stroke-width="1.2" />
     <rect x="41" y="104" width="118" height="3" rx="2" fill="#000" opacity="0.6" />
-    <line :x1="X0" :x2="X1" :y1="(Y0 + Y1) / 2" :y2="(Y0 + Y1) / 2" stroke="#8695a7" stroke-opacity="0.12" stroke-width="0.6" />
+    <line :x1="X0" :x2="X1" :y1="(Y0 + Y1) / 2" :y2="(Y0 + Y1) / 2" stroke="var(--gauge-ink)" stroke-opacity="0.12" stroke-width="0.6" />
     <line v-for="level in levels" :key="level.color" :x1="X0" :x2="X1" :y1="level.y" :y2="level.y" :stroke="level.color" stroke-opacity="0.6" stroke-width="0.8" stroke-dasharray="2 2" />
     <g :clip-path="`url(#${id}c)`">
       <template v-for="(run, i) in runs" :key="i">
@@ -112,7 +114,7 @@ const change = computed(() => {
       <circle v-if="end" :cx="end.cx" :cy="end.cy" r="2.2" :fill="color" :filter="`url(#${id}g)`" />
     </g>
 
-    <text x="100" y="164" text-anchor="middle" fill="#8695a7" font-family="IBM Plex Mono" font-size="10">{{ change }}</text>
+    <text x="100" y="164" text-anchor="middle" fill="var(--gauge-ink)" fill-opacity="0.55" font-family="IBM Plex Mono" font-size="10">{{ change }}</text>
 
     <ChromeBezel layer="glass" />
   </svg>

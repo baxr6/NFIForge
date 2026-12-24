@@ -18,6 +18,9 @@ try {
     if (image("background") && /^#[0-9a-f]{8}$/.test(veil)) {
       root.style.setProperty("--bg-image", "linear-gradient(" + veil + ", " + veil + "), url(\"" + image("background") + "\")")
     }
+    // the phone's browser bar in the panel colour; lib/theme.ts skips this when nothing changed since last time
+    const bar = document.querySelector('meta[name="theme-color"]')
+    if (bar && /^#[0-9a-f]{6}$/.test(saved.colours.panel)) bar.setAttribute("content", saved.colours.panel)
     const icon = document.querySelector('link[rel="icon"]')
     if (icon && image("icon")) icon.setAttribute("href", image("icon"))
     root.dataset.painted = "1"

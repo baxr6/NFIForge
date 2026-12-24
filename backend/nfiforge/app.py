@@ -1297,19 +1297,32 @@ def create_app(config: AppConfig) -> FastAPI:
 
   @app.post("/api/manage/themes")
   async def themes_add(request: Request):
-    body = await request.body()
-    if len(body) > THEME_BYTES:
-      raise HTTPException(413, f"a theme upload is at most {THEME_BYTES // 1024 // 1024} MB")
+    # read no further than the cap, so an oversized upload is refused without being held in memory
+    too_big = HTTPException(413, f"a theme upload is at most {THEME_BYTES // 1024 // 1024} MB")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > THEME_BYTES:
+      raise too_big
+    body = bytearray()
+    async for chunk in request.stream():
+      body += chunk
+      if len(body) > THEME_BYTES:
+        raise too_big
     try:
       raw = json.loads(body)
     except ValueError as e:
       raise HTTPException(422, "not valid json") from e
+    # the audit log names the theme: the json's id, a zip's once it's read
+    zipped = isinstance(raw, dict) and raw.keys() == {"zip"}
     if isinstance(raw, dict) and isinstance(raw.get("id"), str):
       request.state.audit_target = raw["id"][:40]
+    elif zipped:
+      request.state.audit_target = "zip upload"
     try:
-      return await asyncio.to_thread(themes.add, raw)
+      theme = await asyncio.to_thread(themes.add, raw)
     except ThemeError as e:
       raise HTTPException(422, str(e)) from e
+    request.state.audit_target = theme["id"] + (" (zip)" if zipped else "")
+    return theme
 
   # a theme's logo / background / tab icon, served from here only (a theme can't point anywhere else)
   @app.get("/api/themes/{theme_id}/{slot}")
