@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Settings: the page is split into tabs (General, Alerts, Gauges, Sharing, Account, Order flow) instead of one long page. Each tab has its own address, such as `/settings/alerts`, so links and the back button land on it. On a phone the tabs swipe sideways.
+
 ## 1.5.0 (2026-12-22)
 
 - Sharing: admins can copy or open a saved share link again from Settings, with **Copy link** and **Open in new tab** next to Revoke. New links keep a copy of their code encrypted with the bot password key, so this only works when that key is readable by NFIForge alone (mode 600). Links made before this, or while the key is readable by others, still work but stay one-time: save them when made.

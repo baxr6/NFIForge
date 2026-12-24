@@ -322,18 +322,16 @@ Alerts can reach you three ways:
 ## Settings
 
 Settings are saved on the server automatically and are the same on every device. Viewers can see them but not change
-them.
+them. The page has tabs; each has its own address, such as `/settings/alerts`.
 
-| section | what it holds |
+| tab | what it holds |
 |---|---|
-| Account | your password; sign out every device |
-| Phone alerts | push on this device, test message |
-| Users | add, remove and change role (admins) |
-| Public dashboard | choose, preview and publish the bots shown at `/live` (admins, with `dashboard.enabled`) |
-| Share links | make and revoke links (admins) |
-| General | local time zone, when the trading day starts, and ISO 4217 display currency for USDT equity and P&L |
-| Alerts | the alert levels above, keep trade events, desktop pop-ups |
+| General | local time zone, when the trading day starts, ISO 4217 display currency for USDT equity and P&L, colour-blind safe colours |
+| Alerts | the alert levels above, keep trade events, desktop pop-ups; Phone alerts: push on this device, test message |
 | Gauges | which risk / BTC RSI gauges Trading shows and which bot gauges Bot Health shows; warn / danger levels for all (the Server page always shows the machine's) |
+| Sharing | share links: make, copy and revoke; Public dashboard: choose, preview and publish the bots shown at `/live` (with `dashboard.enabled`). Admins only |
+| Account | your password; sign out every device. Admins also see Users (add, remove, change role) and the Audit log |
+| Order flow | the order flow worker's options, when order flow is on |
 
 Trading shows the converted equity below the main USDT value. For currencies without a configured direct USDT market,
 the estimate uses the USDT/USD market rate and a Frankfurter reference rate, with the reference date shown on the card.

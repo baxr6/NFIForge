@@ -20,7 +20,7 @@ for (const [width, height] of [[390, 844], [1366, 768]]) {
           default: return route.fulfill({ status: 404, json: {} })
         }
       })
-      await page.goto("/settings")
+      await page.goto("/settings/sharing")
       // Settings is dark-only. Exercise its inherited tokens with the live page's light palette too.
       if (palette === "light") await page.addStyleTag({ content:
         ":root { --panel:#fff; --text:#102622; --text-dim:#546862; --panel-hover:#f2f5f4; --green:#086044 }",

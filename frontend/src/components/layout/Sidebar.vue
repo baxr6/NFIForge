@@ -49,7 +49,7 @@ const botsAll = computed(() => Object.keys(live.bots).length)
       </div>
     </nav>
     <div class="px-4 pt-3 text-xs flex items-center gap-2">
-      <RouterLink to="/settings" class="truncate text-dim hover:text-ink" @click="onLinkClick">{{ auth.user?.username }}</RouterLink>
+      <RouterLink to="/settings/account" class="truncate text-dim hover:text-ink" @click="onLinkClick">{{ auth.user?.username }}</RouterLink>
       <span class="text-faint">{{ auth.user?.role }}</span>
       <button class="ml-auto text-dim hover:text-ink" @click="auth.logout()">Sign out</button>
     </div>
