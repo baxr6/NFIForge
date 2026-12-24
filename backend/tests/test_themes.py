@@ -176,19 +176,28 @@ def test_example_theme_in_docs_imports_clean(tmp_path):
   example = Path(__file__).parents[2] / "docs/themes/paper.zip"
   added = themes.Themes(tmp_path).add({"zip": base64.b64encode(example.read_bytes()).decode()})
   assert added["id"] == "paper" and added["warnings"] == []
-  assert set(added["images"]) == {"logo", "background", "icon"}
+  assert set(added["images"]) == set(themes.IMAGE_SLOTS)
 
 
 def test_zip_import_with_images(tmp_path):
   store = themes.Themes(tmp_path)
   theme = json.dumps(_theme(backgroundShade=0.8)).encode()
-  files = {"theme.json": theme, "logo.png": PNG, "Background.JPG": JPG, "icon.webp": WEBP, "x.exe": b"MZ"}
+  files = {
+    "theme.json": theme,
+    "logo.png": PNG,
+    "Background.JPG": JPG,
+    "background-dark.png": PNG,
+    "icon.webp": WEBP,
+    "x.exe": b"MZ",
+  }
   added = store.add(_zip(files))
-  assert set(added["images"]) == {"logo", "background", "icon"} and added["backgroundShade"] == 0.8
+  assert set(added["images"]) == set(themes.IMAGE_SLOTS) and added["backgroundShade"] == 0.8
   assert added["images"]["logo"].startswith("/api/themes/solar-night/logo?v=")
   folder = tmp_path / "themes/solar-night"
-  assert sorted(path.name for path in folder.iterdir()) == ["background.jpg", "icon.webp", "logo.png", "theme.json"]
+  names = sorted(path.name for path in folder.iterdir())
+  assert names == ["background-dark.png", "background.jpg", "icon.webp", "logo.png", "theme.json"]
   assert store.image("solar-night", "logo") == (PNG, "image/png") and store.image("solar-night", "theme") is None
+  assert store.image("solar-night", "background-dark") == (PNG, "image/png")
   assert store.image("nfiforge-dark", "logo") is None and store.image("nope", "logo") is None
   # download: the folder as a zip that imports back the same
   name, data = store.download("solar-night")
@@ -201,7 +210,7 @@ def test_zip_import_with_images(tmp_path):
   (folder / "logo.png").write_bytes(SVG)
   (folder / "icon.png").write_bytes(PNG)
   theme = store.find("solar-night")
-  assert set(theme["images"]) == {"background", "icon"}
+  assert set(theme["images"]) == {"background", "background-dark", "icon"}
   text = " | ".join(theme["warnings"])
   assert "logo.png: not a PNG" in text and "icon: more than one file" in text
   (folder / "background.jpg").write_bytes(JPG + b"\0" * themes.IMAGE_BYTES)
@@ -350,7 +359,7 @@ def test_import_never_overwrites_another_theme(tmp_path):
 
 
 def test_biggest_theme_fits_the_upload_cap():
-  # three pictures at the size limit (pictures don't compress) plus theme.json, sent as base64 json
+  # every picture at the size limit (pictures don't compress) plus theme.json, sent as base64 json
   images = {f"{slot}.png": PNG[:8] + os.urandom(themes.IMAGE_BYTES - 8) for slot in themes.IMAGE_SLOTS}
   upload = _zip({"theme.json": json.dumps(_theme()).encode(), **images})
   assert len(json.dumps(upload)) <= themes.UPLOAD_BYTES

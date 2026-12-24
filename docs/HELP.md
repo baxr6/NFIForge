@@ -358,7 +358,7 @@ High Contrast (dark and light). Pick one under Settings, General, Appearance. It
 Gauges take the theme's colours too: face, rim, needle, numbers, and the amber and red warn / danger zones. Sign-in and
 the trade confirm step always keep the standard colours, so a theme can't change how a live trade's confirmation looks.
 
-A theme is a folder: a `theme.json` file of colours, plus a logo, a background picture and a browser tab icon if you
+A theme is a folder: a `theme.json` file of colours, plus a logo, a background picture (and a second one for the dark look) and a browser tab icon if you
 want them. It holds nothing else: no CSS, scripts or web addresses. To make one, download a theme under Settings, General,
 Appearance (you get a `.zip` of its folder), change the colours and the `id`, add or swap the pictures, zip the folder
 and add it back there. A theme with no pictures can also be a single `.json` file, chosen or pasted. Admins can also
@@ -371,10 +371,11 @@ theme, adding is refused rather than overwriting it: rename or remove that one f
 |---|---|---|
 | logo | `logo.png`, `logo.jpg` or `logo.webp` | top of the menu |
 | background | `background.png`, `.jpg` or `.webp` | behind the pages, under a veil of the theme's page colour |
+| dark background | `background-dark.png`, `.jpg` or `.webp` | instead of the background in the dark look; without it the dark look uses the background too |
 | tab icon | `icon.png`, `.jpg` or `.webp` | the browser tab |
 
-For an example with all three pictures, add [paper.zip](themes/paper.zip) (Paper: clean and light like today's most
-popular WordPress themes, with a dark look too) under Settings, General, Appearance, then pick it.
+For an example with every picture, add [paper.zip](themes/paper.zip) (Paper: clean like today's most popular
+WordPress themes, warm paper in the light look and carbon fibre in the dark) under Settings, General, Appearance, then pick it.
 
 Pictures must be real PNG, JPG or WebP files of 1 MB or less (file names in any case); SVG isn't accepted. NFIForge serves them itself, so a
 theme never loads anything from the internet. A phone's home-screen icon stays the standard one.

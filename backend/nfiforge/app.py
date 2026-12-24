@@ -1298,7 +1298,7 @@ def create_app(config: AppConfig) -> FastAPI:
   @app.post("/api/manage/themes")
   async def themes_add(request: Request):
     # read no further than the cap, so an oversized upload is refused without being held in memory
-    too_big = HTTPException(413, f"a theme upload is at most {THEME_BYTES // 1024 // 1024} MB")
+    too_big = HTTPException(413, f"a theme upload is at most {THEME_BYTES / 1024 / 1024:.1f} MB")
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > THEME_BYTES:
       raise too_big

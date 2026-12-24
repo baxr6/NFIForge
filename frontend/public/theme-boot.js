@@ -11,12 +11,13 @@ try {
     root.style.colorScheme = saved.scheme === "light" ? "light" : "dark"
     const image = (slot) => {
       const path = saved.images && saved.images[slot]
-      return typeof path === "string" && /^\/api\/themes\/[a-z0-9][a-z0-9-]{0,39}\/(?:logo|background|icon)\?v=\d+$/.test(path) ? path : ""
+      return typeof path === "string" && /^\/api\/themes\/[a-z0-9][a-z0-9-]{0,39}\/(?:logo|background|background-dark|icon)\?v=\d+$/.test(path) ? path : ""
     }
     const shade = typeof saved.shade === "number" && saved.shade >= 0.5 && saved.shade <= 1 ? saved.shade : 0.75
     const veil = (saved.colours.void || "") + Math.round(shade * 255).toString(16).padStart(2, "0")
-    if (image("background") && /^#[0-9a-f]{8}$/.test(veil)) {
-      root.style.setProperty("--bg-image", "linear-gradient(" + veil + ", " + veil + "), url(\"" + image("background") + "\")")
+    const background = (saved.scheme === "dark" && image("background-dark")) || image("background")
+    if (background && /^#[0-9a-f]{8}$/.test(veil)) {
+      root.style.setProperty("--bg-image", "linear-gradient(" + veil + ", " + veil + "), url(\"" + background + "\")")
     }
     // the phone's browser bar in the panel colour; lib/theme.ts skips this when nothing changed since last time
     const bar = document.querySelector('meta[name="theme-color"]')

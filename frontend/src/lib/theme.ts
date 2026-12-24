@@ -5,7 +5,7 @@ import type { Settings } from "@/stores/settings"
 // optional logo / background / tab icon images that the server itself serves
 export type Colours = Record<string, string>
 export type Mode = "dark" | "light"
-export type Slot = "logo" | "background" | "icon"
+export type Slot = "logo" | "background" | "background-dark" | "icon"
 export type Images = Partial<Record<Slot, string>>
 export type Theme = {
   id: string; name: string; author: string; license: string; description: string; builtin: boolean; file?: string
@@ -25,7 +25,7 @@ const TOKEN = /^[a-z][a-z-]*$/
 const HEX = /^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/
 const SAVED = "nfiforge-colours"
 // only the server's own image addresses (themes.py), so a theme can never point the page anywhere else
-const IMAGE = /^\/api\/themes\/[a-z0-9][a-z0-9-]{0,39}\/(?:logo|background|icon)\?v=\d+$/
+const IMAGE = /^\/api\/themes\/[a-z0-9][a-z0-9-]{0,39}\/(?:logo|background|background-dark|icon)\?v=\d+$/
 const image = (images: Images | undefined, slot: Slot) => (IMAGE.test(images?.[slot] ?? "") ? images![slot]! : "")
 // the sidebar's logo: the theme's, else the standard one
 export const logo = ref(image(savedImages(), "logo") || "/logo.png")
@@ -66,7 +66,8 @@ function apply(colours: Colours, scheme: Mode, radius: number | null, images: Im
   else root.style.removeProperty("--radius")
   root.style.colorScheme = scheme
   // a background picture under a veil of the page colour (backgroundShade, 0.75 when not set) so text stays readable
-  const background = image(images, "background")
+  // the dark look's own picture when the theme has one, else the one background for both
+  const background = (scheme === "dark" && image(images, "background-dark")) || image(images, "background")
   const veil = (colours.void ?? "") + Math.round((shade ?? 0.75) * 255).toString(16).padStart(2, "0")
   if (background && HEX.test(veil)) root.style.setProperty("--bg-image", `linear-gradient(${veil}, ${veil}), url("${background}")`)
   else root.style.removeProperty("--bg-image")

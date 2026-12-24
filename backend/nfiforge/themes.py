@@ -22,9 +22,10 @@ HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 HEX_ALPHA = re.compile(r"^#[0-9a-fA-F]{8}$")
 MODES = ("dark", "light")
 TEXT = {"name": 40, "author": 60, "license": 40, "description": 200}
-IMAGE_SLOTS = ("logo", "background", "icon")
+IMAGE_SLOTS = ("logo", "background", "background-dark", "icon")  # background-dark: the dark look's own, if given
 IMAGE_BYTES = 1024 * 1024
-UPLOAD_BYTES = 5 * 1024 * 1024  # an import: base64 (4 / 3 bigger) of a zip with three full-size images and theme.json
+# an import: base64 (4 / 3 bigger) of a zip of every picture at full size and theme.json, plus room for the zip itself
+UPLOAD_BYTES = (len(IMAGE_SLOTS) * IMAGE_BYTES + MAX_BYTES) * 4 // 3 + 64 * 1024
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 # a theme must give these for each mode it has; the rest are worked out from them when left out
