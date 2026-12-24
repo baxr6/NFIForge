@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.6.2 (2026-12-25)
 
 - Gauges: a fourth look, **Ring** (Settings, Gauges). The number sits on a solid disc inside a thick ring that fills clockwise from the top, like a percentage circle. Ring and disc take the zone colour (green, amber, red), and warn and danger levels show as ticks across the ring.
 
