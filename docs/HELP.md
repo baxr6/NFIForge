@@ -355,8 +355,8 @@ A theme changes NFIForge's colours. Three come built in: NFIForge Dark (the stan
 High Contrast (dark and light). Pick one under Settings, General, Appearance. It applies on every device, like other settings.
 **Follow the device** switches between a theme's light and dark looks with the phone or computer.
 
-Sign-in, the trade confirm step and the gauge faces always keep the standard colours, so a theme can't change how a
-live trade's confirmation looks.
+Gauges take the theme's colours too: face, rim, needle, numbers, and the amber and red warn / danger zones. Sign-in and
+the trade confirm step always keep the standard colours, so a theme can't change how a live trade's confirmation looks.
 
 A theme is a folder: a `theme.json` file of colours, plus a logo, a background picture and a browser tab icon if you
 want them. It holds nothing else: no CSS, scripts or web addresses. To make one, download a theme under Settings, General,
@@ -400,14 +400,15 @@ theme never loads anything from the internet. A phone's home-screen icon stays t
 | `id` | lowercase letters, digits and dashes, up to 40. `nfiforge-` is kept for the built-in themes |
 | `name`, `author`, `license`, `description` | shown in Settings; optional except `name` |
 | `modes` | `dark`, `light` or both. Each needs `void` (page background), `panel`, `text`, `green` (up), `red` (down), `amber` (warnings) and `brand-a` / `brand-b` (accents) |
-| optional colours | `panel-raised`, `panel-hover`, `line`, `line-bright`, `text-dim`, `text-faint`, `green-dim`, `amber-dim`, `red-dim`, and the see-through `green-glow`, `amber-glow`, `red-glow`, `brand-glow`. Left out, they're mixed from the colours above |
+| optional colours | `panel-raised`, `panel-hover`, `line`, `line-bright`, `text-dim`, `text-faint`, `green-dim`, `amber-dim`, `red-dim`, and the see-through `green-glow`, `amber-glow`, `red-glow`, `brand-glow`. Gauges: `gauge-face` (centre of the face), `gauge-edge` (its edge and the dark of the rim), `gauge-rim` (the metal), `gauge-ink` (ticks and labels), `gauge-needle`. Left out, they're mixed from the colours above |
 | `colorBlind` | per mode, the `green` and `red` to use when colour-blind safe colours are on. Left out, the built-in blue and orange are used |
 | `radius` | corner rounding in whole pixels, 0 to 16 |
 | `backgroundShade` | how much of the page colour lies over the background picture, 0.5 to 1 (default 0.75). Higher is easier to read |
 
 Colours are written `#rgb` or `#rrggbb` (glows may add two digits of see-through, `#rrggbbaa`). A theme is refused when
 its text is hard to read (below 4.5:1 against the page and panels) or up and down are hard to see (below 3:1 against
-panels). Smaller issues, such as up and down that differ only in hue, are listed as warnings under the theme.
+panels). Smaller issues, such as up and down that differ only in hue or gauge zones that are hard to see on the gauge
+face, are listed as warnings under the theme.
 
 ## NFI extras
 

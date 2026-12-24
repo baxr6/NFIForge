@@ -43,6 +43,8 @@ def test_parse_fills_derived_tokens():
   assert dark["line"] == themes._mix("#121821", "#e6edf3", 0.1)
   # no colour-blind colours given: the built-in blue / orange, glows worked out from them
   assert theme["colorBlind"]["dark"]["green"] == "#5ec8f0" and theme["colorBlind"]["dark"]["green-glow"] == "#5ec8f033"
+  assert dark["gauge-ink"] == dark["text"] and dark["gauge-edge"] == dark["void"]
+  assert dark["gauge-needle"] == dark["red"]
   short = themes.parse(_theme(modes={"dark": {**DARK, "panel": "#123"}}))
   assert short["modes"]["dark"]["panel"] == "#112233"
 
@@ -159,6 +161,13 @@ def test_folder_add_remove_and_problems(tmp_path):
   assert not store.remove("nfiforge-dark") and not store.remove("nope")
   assert store.remove("solar-night") and not (tmp_path / "themes/solar-night").exists()
   assert store.remove("other") and not (tmp_path / "themes/mine.json").exists()
+
+
+def test_gauge_colours_that_are_hard_to_read_warn():
+  # gauges take the theme, zones included: unreadable ones are flagged, not refused
+  theme = themes.parse(_theme(modes={"dark": {**DARK, "gauge-face": "#f0f0f0", "gauge-ink": "#ffffff"}}))
+  assert any("gauge-ink on gauge-face" in warning for warning in theme["warnings"])
+  assert any("red on gauge-face" in warning for warning in theme["warnings"])
 
 
 def test_example_theme_in_docs_imports_clean(tmp_path):

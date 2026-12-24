@@ -40,6 +40,12 @@ MIXED = {
   "green-dim": ("panel", "green", 0.2),
   "amber-dim": ("panel", "amber", 0.2),
   "red-dim": ("panel", "red", 0.2),
+  # gauges: face (centre) fading to edge, metal rim, ticks and labels, needle; amount 0 copies the colour
+  "gauge-face": ("panel", "text", 0.03),
+  "gauge-edge": ("void", "void", 0),
+  "gauge-rim": ("text", "brand-b", 0.25),
+  "gauge-ink": ("text", "text", 0),
+  "gauge-needle": ("red", "red", 0),
 }
 # token: (colour, opacity): the colour see-through, for glows
 GLOWS = {
@@ -125,6 +131,12 @@ def _check(where: str, colours: dict[str, str], warnings: list[str], strict: boo
   for token in ("amber", "text-dim"):
     if (ratio := contrast(colours[token], colours["panel"])) < 3:
       warnings.append(f"{where}: {token} on panel is {ratio:.1f}:1, hard to read below 3:1")
+  # gauges take the theme too, zones included: their ink and warn / danger zones must read on the face
+  if (ratio := contrast(colours["gauge-ink"], colours["gauge-face"])) < 4.5:
+    warnings.append(f"{where}: gauge-ink on gauge-face is {ratio:.1f}:1, hard to read below 4.5:1")
+  for token in ("amber", "red"):
+    if (ratio := contrast(colours[token], colours["gauge-face"])) < 3:
+      warnings.append(f"{where}: {token} on gauge-face is {ratio:.1f}:1, hard to see below 3:1")
   # colour-blind people tell up from down by lightness, not hue
   if contrast(colours["green"], colours["red"]) < 1.25:
     warnings.append(f"{where}: up and down differ mostly in hue; colour-blind safe colours help here")
@@ -412,6 +424,11 @@ BUILTINS_RAW: dict[str, dict] = {
         "brand-a": "#8b5cf6",
         "brand-b": "#3ea1ff",
         "brand-glow": "#8b5cf655",
+        "gauge-face": "#151b22",
+        "gauge-edge": "#020304",
+        "gauge-rim": "#fbfcfd",
+        "gauge-ink": "#f2f4f7",
+        "gauge-needle": "#f0566a",
       },
     },
     "colorBlind": {

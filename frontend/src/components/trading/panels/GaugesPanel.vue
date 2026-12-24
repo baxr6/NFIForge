@@ -47,7 +47,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
 </script>
 
 <template>
-  <div class="stock panel carbon p-3 h-full min-h-[180px] lg:min-h-0">
+  <div class="panel carbon p-3 h-full min-h-[180px] lg:min-h-0">
     <!-- bot gauges on Bot Health follow the bot picked on Trading: name it -->
     <div v-if="props.groups.includes('bot') && trading.picked" class="text-xs text-dim -mt-1 mb-1">{{ trading.picked }}</div>
     <div ref="box" class="h-full flex flex-wrap justify-center content-center" :style="{ gap: `${GAP}px` }">

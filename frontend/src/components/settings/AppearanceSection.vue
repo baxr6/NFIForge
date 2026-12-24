@@ -103,7 +103,7 @@ async function remove(theme: Theme) {
         @click="settings.s.colorblind = !settings.s.colorblind"><span /></button>
       <div>Colour-blind safe colours <span class="text-xs text-dim">up / down in blue / orange instead of green / red</span></div>
     </div>
-    <p class="text-xs text-dim mt-3">Sign-in, the trade confirm step and the gauge faces always keep the standard colours.</p>
+    <p class="text-xs text-dim mt-3">Sign-in and the trade confirm step always keep the standard colours.</p>
 
     <template v-if="auth.isAdmin">
       <div class="panel-title mt-5 mb-1">Add a theme</div>
