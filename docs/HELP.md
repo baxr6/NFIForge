@@ -371,6 +371,9 @@ put theme folders or `.json` files in the `themes/` folder inside the data folde
 | background | `background.png`, `.jpg` or `.webp` | behind the pages, under a veil of the theme's page colour |
 | tab icon | `icon.png`, `.jpg` or `.webp` | the browser tab |
 
+For an example with all three pictures, add [neon-dusk.zip](themes/neon-dusk.zip) (Neon Dusk: a synthwave sunset over
+a neon candle chart) under Settings, General, Appearance, then pick it.
+
 Pictures must be real PNG, JPG or WebP files of 1 MB or less; SVG isn't accepted. NFIForge serves them itself, so a
 theme never loads anything from the internet. A phone's home-screen icon stays the standard one.
 

@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import zipfile
+from pathlib import Path
 
 import httpx
 import pytest
@@ -158,6 +159,14 @@ def test_folder_add_remove_and_problems(tmp_path):
   assert not store.remove("nfiforge-dark") and not store.remove("nope")
   assert store.remove("solar-night") and not (tmp_path / "themes/solar-night").exists()
   assert store.remove("other") and not (tmp_path / "themes/mine.json").exists()
+
+
+def test_example_theme_in_docs_imports_clean(tmp_path):
+  # the example linked from Help stays valid as the rules change
+  example = Path(__file__).parents[2] / "docs/themes/neon-dusk.zip"
+  added = themes.Themes(tmp_path).add({"zip": base64.b64encode(example.read_bytes()).decode()})
+  assert added["id"] == "neon-dusk" and added["warnings"] == []
+  assert set(added["images"]) == {"logo", "background", "icon"}
 
 
 def test_zip_import_with_images(tmp_path):
