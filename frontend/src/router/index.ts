@@ -22,7 +22,7 @@ export const navGroups = [
     { name: "server", label: "Server", path: "/server", section: "server" },
     { name: "manage-bots", label: "Manage Bots", path: "/manage-bots", admin: true },
     { name: "bot-health", label: "Bot Health", path: "/bot-health" },
-    { name: "settings", label: "Settings", path: "/settings" },
+    { name: "settings", label: "Settings", path: "/settings", pattern: "/settings/:tab?" },
     { name: "help", label: "Help", path: "/help" },
   ] },
 ]
@@ -53,7 +53,7 @@ export const router = createRouter({
     { path: "/s/:code", name: "share", component: { render: () => null } },  // a share link: App.vue shows it, no sign-in
     { path: "/:unknown(.*)*", redirect: "/trading" },  // old or mistyped addresses
     ...navGroups.flatMap((group) => group.items).map((item) => ({
-      path: item.path,
+      path: "pattern" in item ? String(item.pattern) : item.path,  // settings: /settings/<tab>
       name: item.name,
       component: built[item.name] ?? (() => import("@/views/PlaceholderView.vue")),
       meta: { label: item.label, section: "section" in item ? item.section : undefined },
