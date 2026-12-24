@@ -36,20 +36,21 @@ const trendKeys = computed<Record<string, string | null>>(() => {
 })
 const shown = computed(() => Object.keys(values.value).filter((id) => settings.gauge(id).enabled && props.groups.includes(gaugeById[id]?.group)))
 
-// biggest square that fits n gauges in w x h with a gap between them
+// biggest gauge that fits n of them in w x h with a gap between them: squares, or half-height cards when all use the bar look
 const box = ref<HTMLDivElement>()
 const width = ref(0), height = ref(0)
-const GAP = 12, MIN = 84, MAX = 230
+const GAP = 12, MIN = 84, MAX = 230, MAX_BAR = 300
+const tall = computed(() => (shown.value.every((id) => (settings.gauge(id).style ?? gaugeById[id].style) === "bar") ? 0.5 : 1))
 const size = computed(() => {
   const count = shown.value.length
   if (!count || !width.value || !height.value) return 150
   let best = MIN
   for (let rows = 1; rows <= count; rows++) {
     const cols = Math.ceil(count / rows)
-    const side = Math.min((width.value - GAP * (cols - 1)) / cols, (height.value - GAP * (rows - 1)) / rows)
+    const side = Math.min((width.value - GAP * (cols - 1)) / cols, (height.value - GAP * (rows - 1)) / rows / tall.value)
     best = Math.max(best, Math.floor(side))
   }
-  return Math.min(MAX, best)
+  return Math.min(tall.value < 1 ? MAX_BAR : MAX, best)
 })
 
 let resizeObserver: ResizeObserver | null = null
