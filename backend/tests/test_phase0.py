@@ -148,6 +148,7 @@ async def test_settings_persist(fake, tmp_path):
     settings["gauges"]["cpu"]["enabled"] = False
     settings["gauges"]["ram"]["warn"] = 60
     settings["gauges"]["cpu"]["style"] = "segment"
+    settings["gauges"]["disk"]["style"] = "trend"
     settings["fiat"] = "omr"
     settings["layouts"]["trading"] = {"items": [{"i": "status", "x": 0, "y": 0, "w": 12, "h": 2}], "hidden": ["events"]}
     assert (await client.put("/api/settings", json=settings)).status_code == 200
@@ -156,6 +157,7 @@ async def test_settings_persist(fake, tmp_path):
   assert again.gauges["cpu"].enabled is False and again.gauges["ram"].warn == 60
   assert again.layouts["trading"]["hidden"] == ["events"]
   assert again.gauges["cpu"].style == "segment" and again.gauges["ram"].style is None
+  assert again.gauges["disk"].style == "trend"
   assert again.fiat == "OMR"
 
 

@@ -2,7 +2,7 @@ import { defineStore } from "pinia"
 import { ref, watch } from "vue"
 import { useAuth } from "@/stores/auth"
 
-export type GaugeSetting = { enabled: boolean; warn: number | null; danger: number | null; style?: "analog" | "segment" | null }
+export type GaugeSetting = { enabled: boolean; warn: number | null; danger: number | null; style?: "analog" | "segment" | "trend" | null }
 export type PageLayout = { cols?: number; items: { i: string; x: number; y: number; w: number; h: number }[]; hidden: string[] }
 export type AlertSettings = { api_down_s: number; stuck_min: number; liq_pct: number; drawdown_pct: number; disk_pct: number; ram_pct: number; container_mem_pct: number; trade_events: boolean; browser: boolean }
 export type Settings = {
