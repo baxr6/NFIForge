@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Gauges: a third look, **Trend**, next to Analog and Digital (Settings, Gauges). It shows the number with a small chart of the last hour and how much it moved, such as `+0.4 in 23m`, so you can see drawdown or loop time creeping up. Warn and danger levels show as dashed lines. The chart is kept in the browser: it starts again after a reload, and time the page was closed shows as a gap.
+
 ## 1.6.0 (2026-12-24)
 
 - Settings: the page is split into tabs (General, Alerts, Gauges, Sharing, Account, Order flow) instead of one long page. Each tab has its own address, such as `/settings/alerts`, so links and the back button land on it. On a phone the tabs swipe sideways.

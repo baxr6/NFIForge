@@ -20,6 +20,20 @@ const values = computed<Record<string, number>>(() => ({
   drawdown: trading.drawdown,
   liq_distance: trading.liqNearest?.dist ?? 60,
 }))
+// history key per gauge for the trend look: one per bot, BTC RSI shared; none until the bot has sent the figure
+const trendKeys = computed<Record<string, string | null>>(() => {
+  const bot = trading.bot
+  const per = (id: string, ready: unknown) => (ready != null && trading.picked ? `${trading.picked}/${id}` : null)
+  return {
+    exchange_ms: per("exchange_ms", bot?.latency_ms),
+    loop_s: per("loop_s", bot?.loop_s),
+    btc_rsi: trading.pulse?.rsi_4h != null ? "btc_rsi" : null,
+    stake_used: per("stake_used", bot?.balance && bot?.status),
+    slots_used: per("slots_used", bot?.config && bot?.status),
+    drawdown: per("drawdown", bot?.profit?.current_drawdown),
+    liq_distance: per("liq_distance", bot?.status),
+  }
+})
 const shown = computed(() => Object.keys(values.value).filter((id) => settings.gauge(id).enabled && props.groups.includes(gaugeById[id]?.group)))
 
 // biggest square that fits n gauges in w x h with a gap between them
@@ -51,7 +65,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
     <!-- bot gauges on Bot Health follow the bot picked on Trading: name it -->
     <div v-if="props.groups.includes('bot') && trading.picked" class="text-xs text-dim -mt-1 mb-1">{{ trading.picked }}</div>
     <div ref="box" class="h-full flex flex-wrap justify-center content-center" :style="{ gap: `${GAP}px` }">
-      <Gauge v-for="id in shown" :key="id" :id="id" :value="values[id]" :size="size" />
+      <Gauge v-for="id in shown" :key="id" :id="id" :value="values[id]" :size="size" :trend-key="trendKeys[id]" />
     </div>
   </div>
 </template>

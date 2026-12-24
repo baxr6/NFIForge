@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, toRef } from "vue"
 import ChromeBezel from "./ChromeBezel.vue"
-import { bandPath, clamp, uid } from "./geometry"
+import { bandPath, clamp, uid, zoneColor } from "./geometry"
 import { useSpring } from "./useSpring"
 
 // digital gauge: arc of segments that light up to the value, glowing readout in a recessed window
@@ -26,18 +26,6 @@ const id = uid("sg")
 const shown = useSpring(toRef(props, "value"), 90, 14)
 const frac = computed(() => clamp((shown.value - props.min) / (props.max - props.min), 0, 1))
 
-// user warn/danger levels win; otherwise rising: blue -> green (more is good), risk: green -> amber -> red
-function segColor(fraction: number) {
-  const { warn, danger, lowIsBad, min, max } = props
-  if (warn != null || danger != null) {
-    const value = min + fraction * (max - min)
-    const past = (lvl: number | null | undefined) => lvl != null && (lowIsBad ? value <= lvl : value >= lvl)
-    return past(danger) ? "var(--red)" : past(warn) ? "var(--amber)" : "var(--green)"
-  }
-  if (props.palette === "risk") return fraction < 0.5 ? "var(--green)" : fraction < 0.78 ? "var(--amber)" : "var(--red)"
-  return fraction < 0.62 ? "var(--brand-b)" : "var(--green)"
-}
-
 const segs = computed(() => {
   const count = props.segments
   const span = (A1 - A0) / count
@@ -45,7 +33,7 @@ const segs = computed(() => {
     const fromAngle = A0 + i * span + 1.1
     const toAngle = A0 + (i + 1) * span - 1.1
     const fraction = (i + 0.5) / count
-    return { d: bandPath(fromAngle, toAngle, 70, 83), color: segColor(fraction), on: fraction <= frac.value + 1e-9 }
+    return { d: bandPath(fromAngle, toAngle, 70, 83), color: zoneColor(fraction, props), on: fraction <= frac.value + 1e-9 }
   })
 })
 

@@ -25,6 +25,19 @@ export function bandPath(fromAngle: number, toAngle: number, innerRadius: number
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
+// colour at a point of the scale: user warn/danger levels win; otherwise rising: blue -> green (more is good), risk: green -> amber -> red
+export type Zones = { min: number; max: number; warn?: number | null; danger?: number | null; lowIsBad?: boolean; palette?: "rising" | "risk" }
+export function zoneColor(fraction: number, zones: Zones) {
+  const { warn, danger, lowIsBad, min, max } = zones
+  if (warn != null || danger != null) {
+    const value = min + fraction * (max - min)
+    const past = (lvl: number | null | undefined) => lvl != null && (lowIsBad ? value <= lvl : value >= lvl)
+    return past(danger) ? "var(--red)" : past(warn) ? "var(--amber)" : "var(--green)"
+  }
+  if (zones.palette === "risk") return fraction < 0.5 ? "var(--green)" : fraction < 0.78 ? "var(--amber)" : "var(--red)"
+  return fraction < 0.62 ? "var(--brand-b)" : "var(--green)"
+}
+
 // unique svg ids so several gauges on one page don't share gradients
 let seq = 0
 export const uid = (prefix: string) => `${prefix}${++seq}`
