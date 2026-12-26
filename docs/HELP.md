@@ -364,8 +364,9 @@ Appearance (you get a `.zip` of its folder), change the colours and the `id`, ad
 and add it back there. A theme with no pictures can also be a single `.json` file, chosen or pasted. Admins can also
 put theme folders or `.json` files in the `themes/` folder inside the data folder (see
 [Data and backups](#data-and-backups)); the list picks them up when Settings is opened again. Adding a theme whose `id`
-you added before replaces it. If a folder or `.json` file in `themes/` already has that name but holds a different
-theme, adding is refused rather than overwriting it: rename or remove that one first.
+you added before replaces it; a `.json` on its own changes the colours and leaves the pictures as they are. If a folder
+or `.json` file in `themes/` already has that name but holds a different theme, adding is refused rather than
+overwriting it: rename or remove that one first.
 
 | picture | file name in the folder | where it shows |
 |---|---|---|
@@ -401,7 +402,7 @@ theme never loads anything from the internet. A phone's home-screen icon stays t
 |---|---|
 | `nfiforgeTheme` | always `1` for now. A file for a newer NFIForge is refused, not half used |
 | `id` | lowercase letters, digits and dashes, up to 40. `nfiforge-` is kept for the built-in themes |
-| `name`, `author`, `license`, `description` | shown in Settings; optional except `name` |
+| `name`, `author`, `license`, `description` | shown in Settings, one line each; all optional (without a `name` the `id` is shown) |
 | `modes` | `dark`, `light` or both. Each needs `void` (page background), `panel`, `text`, `green` (up), `red` (down), `amber` (warnings) and `brand-a` / `brand-b` (accents) |
 | optional colours | `panel-raised`, `panel-hover`, `line`, `line-bright`, `text-dim`, `text-faint`, `green-dim`, `amber-dim`, `red-dim`, and the see-through `green-glow`, `amber-glow`, `red-glow`, `brand-glow`. Gauges: `gauge-face` (centre of the face), `gauge-edge` (its edge and the dark of the rim), `gauge-rim` (the metal), `gauge-ink` (ticks and labels), `gauge-needle`. Left out, they're mixed from the colours above |
 | `colorBlind` | per mode, the `green` and `red` to use when colour-blind safe colours are on. Left out, the built-in blue and orange are used |
@@ -410,8 +411,8 @@ theme never loads anything from the internet. A phone's home-screen icon stays t
 
 Colours are written `#rgb` or `#rrggbb` (glows may add two digits of see-through, `#rrggbbaa`). A theme is refused when
 its text is hard to read (below 4.5:1 against the page and panels) or up and down are hard to see (below 3:1 against
-panels). Smaller issues, such as up and down that differ only in hue or gauge zones that are hard to see on the gauge
-face, are listed as warnings under the theme.
+panels). Smaller issues, such as links that are hard to read, up and down that differ only in hue, or gauge zones that
+are hard to see on the gauge face, are listed as warnings under the theme.
 
 ## NFI extras
 

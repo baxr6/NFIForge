@@ -65,9 +65,9 @@ async function add() {
 
 async function remove(theme: Theme) {
   if (!confirm(`Remove the theme ${theme.name}? Its file is deleted.`)) return
-  const response = await fetch(`/api/manage/themes/${encodeURIComponent(theme.id)}`, { method: "DELETE" })
-  failed.value = !response.ok
-  message.value = response.ok ? `Removed ${theme.name}.` : `not removed (${response.status})`
+  const response = await fetch(`/api/manage/themes/${encodeURIComponent(theme.id)}`, { method: "DELETE" }).catch(() => null)
+  failed.value = !response?.ok
+  message.value = response?.ok ? `Removed ${theme.name}.` : `not removed: ${response ? response.status : "backend not reachable"}`
   await loadThemes()
 }
 

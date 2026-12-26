@@ -11,15 +11,17 @@ import json
 import re
 import shutil
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
 
 FORMAT = 1  # the "nfiforgeTheme" number this release reads; bump only when old files would mean something else
 MAX_BYTES = 32 * 1024
 BUILTIN_PREFIX = "nfiforge-"
-ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
-HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
-HEX_ALPHA = re.compile(r"^#[0-9a-fA-F]{8}$")
+# used with fullmatch: "$" would let a line break through at the end
+ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+HEX = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+HEX_ALPHA = re.compile(r"#[0-9a-fA-F]{8}")
 MODES = ("dark", "light")
 TEXT = {"name": 40, "author": 60, "license": 40, "description": 200}
 IMAGE_SLOTS = ("logo", "background", "background-dark", "icon")  # background-dark: the dark look's own, if given
@@ -89,7 +91,8 @@ def contrast(a: str, b: str) -> float:
 
 def _colour(token: str, value: Any) -> str:
   # the one rule that keeps a theme from being anything but colours: #rgb or #rrggbb (#rrggbbaa for glows)
-  if not isinstance(value, str) or not (HEX.match(value) or (token.endswith("-glow") and HEX_ALPHA.match(value))):
+  glow = token.endswith("-glow")
+  if not isinstance(value, str) or not (HEX.fullmatch(value) or (glow and HEX_ALPHA.fullmatch(value))):
     raise ThemeError(f"{token}: expected a colour like #1a2b3c")
   value = value.lower()
   return "#" + "".join(c * 2 for c in value[1:]) if len(value) == 4 else value
@@ -129,13 +132,13 @@ def _check(where: str, colours: dict[str, str], warnings: list[str], strict: boo
   if problems and strict:
     raise ThemeError(f"{where}: " + "; ".join(problems))
   warnings.extend(f"{where}: {problem}" for problem in problems)
-  for token in ("amber", "text-dim"):
+  for token in ("amber", "text-dim", "brand-b"):
     if (ratio := contrast(colours[token], colours["panel"])) < 3:
       warnings.append(f"{where}: {token} on panel is {ratio:.1f}:1, hard to read below 3:1")
-  # gauges take the theme too, zones included: their ink and warn / danger zones must read on the face
+  # gauges take the theme too, zones included: their ink, names and warn / danger zones must read on the face
   if (ratio := contrast(colours["gauge-ink"], colours["gauge-face"])) < 4.5:
     warnings.append(f"{where}: gauge-ink on gauge-face is {ratio:.1f}:1, hard to read below 4.5:1")
-  for token in ("amber", "red"):
+  for token in ("text-dim", "amber", "red"):
     if (ratio := contrast(colours[token], colours["gauge-face"])) < 3:
       warnings.append(f"{where}: {token} on gauge-face is {ratio:.1f}:1, hard to see below 3:1")
   # colour-blind people tell up from down by lightness, not hue
@@ -167,7 +170,7 @@ def parse(raw: Any, *, builtin: bool = False) -> dict:
   if version > FORMAT:
     raise ThemeError(f"made for a newer NFIForge (theme format {version}, this one reads {FORMAT})")
   theme_id = raw.get("id")
-  if not isinstance(theme_id, str) or not ID.match(theme_id):
+  if not isinstance(theme_id, str) or not ID.fullmatch(theme_id):
     raise ThemeError("id: lowercase letters, digits and dashes, up to 40")
   if theme_id.startswith(BUILTIN_PREFIX) != builtin:
     raise ThemeError(f'id: "{BUILTIN_PREFIX}" is kept for the built-in themes')
@@ -175,8 +178,9 @@ def parse(raw: Any, *, builtin: bool = False) -> dict:
   out: dict[str, Any] = {"id": theme_id, "builtin": builtin}
   for key, limit in TEXT.items():
     value = raw.get(key, "")
-    if not isinstance(value, str) or len(value) > limit:
-      raise ThemeError(f"{key}: text up to {limit} characters")
+    # printable only: half of an emoji (a lone surrogate) can't be sent as json, which would break the whole list
+    if not isinstance(value, str) or len(value) > limit or not value.isprintable():
+      raise ThemeError(f"{key}: one line of text up to {limit} characters")
     out[key] = value.strip() or (theme_id if key == "name" else "")
   for key in raw.keys() - {"nfiforgeTheme", "id", "modes", "colorBlind", "radius", "backgroundShade", *TEXT}:
     warnings.append(f"unknown key {key!r} skipped")
@@ -247,7 +251,7 @@ def _unzip(text: Any) -> tuple[Any, dict[str, tuple[bytes, str]]]:
   # a theme folder sent as a zip: theme.json and the slot images, wherever they sit in it; anything else ignored
   try:
     archive = zipfile.ZipFile(io.BytesIO(base64.b64decode(text, validate=True)))
-  except (binascii.Error, TypeError, ValueError, zipfile.BadZipFile) as e:
+  except (binascii.Error, TypeError, ValueError, NotImplementedError, zipfile.BadZipFile) as e:
     raise ThemeError("not a zip file") from e
   entries = [info for info in archive.infolist() if not info.is_dir()]
   if len(entries) > 20:
@@ -262,10 +266,12 @@ def _unzip(text: Any) -> tuple[Any, dict[str, tuple[bytes, str]]]:
     info = found[name]
     if info.file_size > limit:
       raise ThemeError(f"{name}: bigger than {limit // 1024} KB")
+    if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+      raise ThemeError(f"{name}: packed in a way NFIForge doesn't read, use a normal zip")
     try:
       with archive.open(info) as source:
         data = source.read(limit + 1)
-    except (RuntimeError, NotImplementedError, zipfile.BadZipFile, OSError) as e:
+    except (RuntimeError, zipfile.BadZipFile, zlib.error, EOFError, OSError) as e:
       raise ThemeError(f"{name}: can't be read from the zip") from e
     if len(data) > limit:
       raise ThemeError(f"{name}: bigger than {limit // 1024} KB")
@@ -273,9 +279,10 @@ def _unzip(text: Any) -> tuple[Any, dict[str, tuple[bytes, str]]]:
 
   if "theme.json" not in found:
     raise ThemeError("zip: no theme.json")
+  packed = read("theme.json", MAX_BYTES)
   try:
-    raw = json.loads(read("theme.json", MAX_BYTES))
-  except (UnicodeDecodeError, json.JSONDecodeError) as e:
+    raw = json.loads(packed)
+  except (ValueError, RecursionError) as e:
     raise ThemeError("theme.json: not valid json") from e
   images = {}
   for slot in IMAGE_SLOTS:
@@ -292,8 +299,8 @@ def _id_in(path: Path) -> str | None:
   # the id a theme file or folder gives, None when it can't be read
   file = path / "theme.json" if path.is_dir() else path
   try:
-    raw = json.loads(file.read_text(encoding="utf-8")) if file.stat().st_size <= MAX_BYTES else None
-  except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    raw = json.loads(file.read_bytes()) if file.stat().st_size <= MAX_BYTES else None
+  except (OSError, ValueError, RecursionError):
     return None
   return raw["id"] if isinstance(raw, dict) and isinstance(raw.get("id"), str) else None
 
@@ -336,16 +343,18 @@ class Themes:
         continue
       label = f"{entry.name}/" if folder else entry.name
       try:
+        if not label.isprintable():
+          raise ThemeError("rename it: the name has characters that can't be shown")
         if path.stat().st_size > MAX_BYTES:
           raise ThemeError(f"bigger than {MAX_BYTES // 1024} KB")
-        theme = parse(json.loads(path.read_text(encoding="utf-8")))
+        theme = parse(json.loads(path.read_bytes()))
         if theme["id"] in taken:
           raise ThemeError(f"id {theme['id']!r} is already used by another theme")
         theme |= {"file": label, "imageFiles": {}}
         if folder:
           self._images(theme, entry)
-      except (OSError, UnicodeDecodeError, json.JSONDecodeError, ThemeError) as e:
-        problems.append({"file": label, "reason": str(e)})
+      except (OSError, ValueError, RecursionError) as e:  # every ThemeError is a ValueError
+        problems.append({"file": label.encode("utf-8", "backslashreplace").decode(), "reason": str(e)})
         continue
       taken.add(theme["id"])
       themes.append(theme)
@@ -356,9 +365,11 @@ class Themes:
 
   def add(self, raw: Any) -> dict:
     # an imported theme (json, or {"zip": base64} for a folder with images): checked, then saved as the
-    # folder <id>/; a theme of the same id that came from here is replaced, and the reply says so
+    # folder <id>/; a theme of the same id that came from here is replaced, and the reply says so. a zip replaces
+    # its pictures too, colours alone leave them as they are
     images: dict[str, tuple[bytes, str]] = {}
-    if isinstance(raw, dict) and raw.keys() == {"zip"}:
+    zipped = isinstance(raw, dict) and raw.keys() == {"zip"}
+    if zipped:
       raw, images = _unzip(raw["zip"])
     theme = parse(raw)
     theme_id = theme["id"]
@@ -376,6 +387,8 @@ class Themes:
         what = f"the theme {held!r}" if held else "something that isn't a theme file"
         raise ThemeError(f"themes/{name} holds {what}: rename or remove it first")
       replaced = True
+    if replaced and not zipped:
+      images = {slot: picture for slot in IMAGE_SLOTS if (picture := self.image(theme_id, slot))}
     self.folder.mkdir(parents=True, exist_ok=True)
     temp = self.folder / f".{theme_id}.new"
     shutil.rmtree(temp, ignore_errors=True)

@@ -63,6 +63,8 @@ def test_parse_fills_derived_tokens():
     "#1234567",
     "#11223344",  # alpha only for glows
     "#ggg",
+    "#123\n",  # a line break at the end isn't part of a colour
+    "#112233\n",
     12,
     None,
   ],
@@ -85,9 +87,12 @@ def test_glow_may_have_alpha():
     ({"nfiforgeTheme": True}, "nfiforgeTheme"),
     ({"id": "Solar Night"}, "id:"),
     ({"id": "../x"}, "id:"),
+    ({"id": "x\n"}, "id:"),
     ({"id": "nfiforge-dark"}, "kept for the built-in"),
     ({"name": "x" * 41}, "name:"),
     ({"description": ["x"]}, "description:"),
+    ({"description": "two\nlines"}, "description:"),
+    ({"name": "half an emoji \ud83d"}, "name:"),  # can't be sent as json: would break the whole list
     ({"radius": 17}, "radius"),
     ({"radius": 2.5}, "radius"),
     ({"backgroundShade": 0.3}, "backgroundShade"),
@@ -169,6 +174,8 @@ def test_gauge_colours_that_are_hard_to_read_warn():
   theme = themes.parse(_theme(modes={"dark": {**DARK, "gauge-face": "#f0f0f0", "gauge-ink": "#ffffff"}}))
   assert any("gauge-ink on gauge-face" in warning for warning in theme["warnings"])
   assert any("red on gauge-face" in warning for warning in theme["warnings"])
+  links = themes.parse(_theme(modes={"dark": {**DARK, "brand-b": "#202a36"}}))
+  assert any("brand-b on panel" in warning for warning in links["warnings"])
 
 
 def test_example_theme_in_docs_imports_clean(tmp_path):
@@ -363,3 +370,50 @@ def test_biggest_theme_fits_the_upload_cap():
   images = {f"{slot}.png": PNG[:8] + os.urandom(themes.IMAGE_BYTES - 8) for slot in themes.IMAGE_SLOTS}
   upload = _zip({"theme.json": json.dumps(_theme()).encode(), **images})
   assert len(json.dumps(upload)) <= themes.UPLOAD_BYTES
+
+
+def test_damaged_zips_are_refused(tmp_path):
+  good = base64.b64decode(_zip({"theme.json": json.dumps(_theme()).encode()}, prefix="")["zip"])
+  squeezed = io.BytesIO()
+  with zipfile.ZipFile(squeezed, "w", zipfile.ZIP_DEFLATED) as archive:
+    archive.writestr("theme.json", json.dumps(_theme()))
+  damaged = bytearray(squeezed.getvalue())
+  damaged[40:60] = b"\xff" * 20  # the packed bytes, after the 30 byte header and the name
+  newer = bytearray(good)
+  newer[newer.find(b"PK\x01\x02") + 6] = 200  # needs a zip version nobody reads
+  other = io.BytesIO()
+  with zipfile.ZipFile(other, "w", zipfile.ZIP_LZMA) as archive:
+    archive.writestr("theme.json", json.dumps(_theme()))
+  for data, message in ((damaged, "can't be read"), (newer, "not a zip"), (other.getvalue(), "use a normal zip")):
+    with pytest.raises(themes.ThemeError, match=message):
+      themes.Themes(tmp_path).add({"zip": base64.b64encode(data).decode()})
+
+
+def test_odd_files_never_break_the_list(tmp_path):
+  # whatever is dropped in the folder, the other themes still load and the odd file is listed with a reason
+  store = themes.Themes(tmp_path)
+  store.folder.mkdir()
+  odd = {
+    "colour.json": json.dumps(_theme(id="a", modes={"dark": {**DARK, "panel": "#123\n"}})),
+    "deep.json": "[" * 30000,
+    "number.json": '{"nfiforgeTheme": 1, "id": "b", "radius": ' + "9" * 5000 + "}",
+    "text.json": json.dumps(_theme(id="c", name="\ud83d")),
+  }
+  for name, text in odd.items():
+    (store.folder / name).write_text(text)
+  (store.folder / os.fsdecode(b"bad\xff.json")).write_text(json.dumps(_theme(id="d")))
+  (store.folder / "bom.json").write_bytes(b"\xef\xbb\xbf" + json.dumps(_theme(id="notepad")).encode())  # notepad
+  found, problems = store.load()
+  assert [theme["id"] for theme in found if not theme["builtin"]] == ["notepad"]
+  assert {problem["file"] for problem in problems} == {*odd, "bad\\udcff.json"}
+  json.dumps([found, problems], ensure_ascii=False).encode()  # as the answer is sent
+
+
+def test_colours_alone_keep_the_pictures(tmp_path):
+  store = themes.Themes(tmp_path)
+  store.add(_zip({"theme.json": json.dumps(_theme()).encode(), "logo.png": PNG, "background.jpg": JPG}))
+  edited = store.add(_theme(name="Edited"))
+  assert edited["name"] == "Edited" and edited["replaced"] and set(edited["images"]) == {"logo", "background"}
+  assert store.image("solar-night", "logo") == (PNG, "image/png")
+  # a zip is the whole theme: pictures not in it are gone
+  assert set(store.add(_zip({"theme.json": json.dumps(_theme()).encode(), "logo.png": PNG}))["images"]) == {"logo"}

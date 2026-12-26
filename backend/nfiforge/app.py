@@ -1309,12 +1309,12 @@ def create_app(config: AppConfig) -> FastAPI:
         raise too_big
     try:
       raw = json.loads(body)
-    except ValueError as e:
+    except (ValueError, RecursionError) as e:
       raise HTTPException(422, "not valid json") from e
     # the audit log names the theme: the json's id, a zip's once it's read
     zipped = isinstance(raw, dict) and raw.keys() == {"zip"}
     if isinstance(raw, dict) and isinstance(raw.get("id"), str):
-      request.state.audit_target = raw["id"][:40]
+      request.state.audit_target = raw["id"][:40].encode("ascii", "replace").decode()
     elif zipped:
       request.state.audit_target = "zip upload"
     try:
