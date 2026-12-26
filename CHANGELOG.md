@@ -8,6 +8,10 @@ Update an install with `./install.sh --update`.
 - Theme system: pick a theme under Settings, General, Appearance, with light, dark or follow the device. NFIForge Light and NFIForge High Contrast come built in next to the standard look. Admins can add their own themes: colours, plus a logo, background picture (a second one for the dark look) and browser tab icon if wanted, as a `.zip` of a theme folder or a single `.json`. Any theme can be downloaded to start one, and Help, Themes has an example with pictures, Paper. A theme holds only colours and pictures that NFIForge serves itself, so it can't run code or load anything from the internet. Gauges follow the theme too, warn and danger zones included. Sign-in and the trade confirm step keep the standard look.
 - Charts now redraw when the colours change, including the colour-blind switch, instead of on the next reload.
 
+## 1.6.2 (2026-12-25)
+
+- Gauges: a fourth look, **Ring** (Settings, Gauges). The number sits on a solid disc inside a thick ring that fills clockwise from the top, like a percentage circle. Ring and disc take the zone colour (green, amber, red), and warn and danger levels show as ticks across the ring.
+
 ## 1.6.1 (2026-12-24)
 
 - Gauges: a third look, **Trend**, next to Analog and Digital (Settings, Gauges). It shows the number with a small chart of the last hour and how much it moved, such as `+0.4 in 23m`, so you can see drawdown or loop time creeping up. Warn and danger levels show as dashed lines. The chart is kept in the browser: it starts again after a reload, and time the page was closed shows as a gap.

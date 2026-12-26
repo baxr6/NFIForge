@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue"
 import AnalogGauge from "./AnalogGauge.vue"
+import RingGauge from "./RingGauge.vue"
 import SegmentGauge from "./SegmentGauge.vue"
 import TrendGauge from "./TrendGauge.vue"
 import { gaugeById } from "@/lib/gauges"
@@ -31,6 +32,8 @@ onBeforeUnmount(() => clearInterval(timer))
     <AnalogGauge v-if="style === 'analog'" :value="value" :min="def.min" :max="def.max" :label="def.label" :unit="def.unit"
       :decimals="def.decimals" :majors="def.majors ?? 6" :warn="cfg.warn" :danger="cfg.danger" :low-is-bad="def.lowIsBad" :size="size" />
     <TrendGauge v-else-if="style === 'trend'" :value="value" :points="points" :min="def.min" :max="def.max" :label="def.label" :unit="def.unit"
+      :decimals="def.decimals" :palette="palette" :warn="cfg.warn" :danger="cfg.danger" :low-is-bad="def.lowIsBad" :size="size" />
+    <RingGauge v-else-if="style === 'ring'" :value="value" :min="def.min" :max="def.max" :label="def.label" :unit="def.unit"
       :decimals="def.decimals" :palette="palette" :warn="cfg.warn" :danger="cfg.danger" :low-is-bad="def.lowIsBad" :size="size" />
     <SegmentGauge v-else :value="value" :min="def.min" :max="def.max" :label="def.label" :unit="def.unit"
       :decimals="def.decimals" :palette="palette" :warn="cfg.warn" :danger="cfg.danger" :low-is-bad="def.lowIsBad" :size="size" />

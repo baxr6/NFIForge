@@ -55,7 +55,7 @@ onMounted(async () => {
 })
 const groups = computed(() => (["server", "bot", "risk", "market"] as const).map((group) => ({ g: group, items: GAUGES.filter((gauge) => gauge.group === group) })))
 const groupTitle: Record<string, string> = { server: "Server", bot: "Bot", risk: "Risk", market: "Market" }
-const STYLE_NAMES = { analog: "Analog", segment: "Digital", trend: "Trend" } as const
+const STYLE_NAMES = { analog: "Analog", segment: "Digital", trend: "Trend", ring: "Ring" } as const
 
 // turning pop-ups on asks the browser for permission (once per browser)
 async function toggleBrowser() {
@@ -159,11 +159,11 @@ function num(value: string) {
 
       <section v-if="tab === 'gauges'" class="panel p-4">
         <div class="panel-title">Gauges</div>
-        <p class="text-xs text-dim mt-1 mb-3">switch each gauge on or off; Trend shows the number with a chart of the last hour; warn / danger set where the amber and red zones start</p>
+        <p class="text-xs text-dim mt-1 mb-3">switch each gauge on or off; Trend shows the number with a chart of the last hour, Ring the number on a disc inside a coloured ring; warn / danger set where the amber and red zones start</p>
         <div v-for="grp in groups" :key="grp.g" class="mb-4 last:mb-0">
           <div class="text-[11px] font-semibold tracking-widest text-faint mb-1">{{ groupTitle[grp.g].toUpperCase() }}</div>
           <div v-for="gauge in grp.items" :key="gauge.id"
-            class="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_11rem_7rem_7rem] items-center gap-x-4 gap-y-2 py-2 border-b border-line last:border-0">
+            class="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_13.5rem_7rem_7rem] items-center gap-x-4 gap-y-2 py-2 border-b border-line last:border-0">
             <!-- the Server page always shows the machine's gauges: no switch -->
             <span v-if="gauge.group === 'server'" class="w-9" />
             <button v-else role="switch" :aria-checked="settings.s.gauges[gauge.id]?.enabled" class="toggle" :class="{ on: settings.s.gauges[gauge.id]?.enabled }"
@@ -173,7 +173,7 @@ function num(value: string) {
               <div class="text-xs text-dim">{{ gauge.hint }}</div>
             </div>
             <div class="col-start-2 sm:col-start-auto flex rounded-md border border-line overflow-hidden text-xs w-fit">
-              <button v-for="opt in (['analog', 'segment', 'trend'] as const)" :key="opt" class="px-2.5 py-1"
+              <button v-for="opt in (['analog', 'segment', 'trend', 'ring'] as const)" :key="opt" class="px-2.5 py-1"
                 :class="(settings.s.gauges[gauge.id].style ?? gauge.style) === opt ? 'bg-hover text-ink' : 'text-dim hover:text-ink'"
                 @click="settings.s.gauges[gauge.id].style = opt">{{ STYLE_NAMES[opt] }}</button>
             </div>
