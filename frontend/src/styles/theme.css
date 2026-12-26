@@ -1,9 +1,11 @@
 @import "tailwindcss";
 
 /* =============================================================================
-   THEME (palette from FreqForge so both tools look like one family)
+   THEME (palette from FreqForge so both tools look like one family). a theme picked in settings puts its own
+   colours over these on <html> (lib/theme.ts); .stock keeps these where a theme must not reach: sign-in and the
+   trade confirm step
    ============================================================================= */
-:root {
+:root, .stock {
   --void: #0a0e13;
   --panel: #12181f;
   --panel-raised: #181f28;
@@ -25,6 +27,11 @@
   --brand-a: #8b5cf6;
   --brand-b: #3ea1ff;
   --brand-glow: #8b5cf655;
+  --gauge-face: #151b22;
+  --gauge-edge: #020304;
+  --gauge-rim: #fbfcfd;
+  --gauge-ink: #f2f4f7;
+  --gauge-needle: #f0566a;
   --mono: "IBM Plex Mono", monospace;
   --sans: "IBM Plex Sans", sans-serif;
   --radius: 10px;
@@ -32,7 +39,7 @@
 }
 
 /* colour-blind safe up / down (settings): sky blue / vermillion, clear of the brand blue and amber */
-:root.cb {
+:root.cb, .cb .stock {
   --green: #5ec8f0;
   --green-glow: #5ec8f033;
   --green-dim: #17394a;
@@ -41,7 +48,10 @@
   --red-dim: #40231a;
 }
 
-@theme {
+.stock { color: var(--text); color-scheme: dark; }
+
+/* inline: utilities read the colour where they're used, so .stock and other local colours reach bg-void, text-ink, ... */
+@theme inline {
   --color-void: var(--void);
   --color-panel: var(--panel);
   --color-raised: var(--panel-raised);
@@ -76,6 +86,10 @@ html, body { height: 100%; }
 body {
   margin: 0;
   background: var(--void);
+  /* a theme's background picture (lib/theme.ts), under a veil of the page colour */
+  background-image: var(--bg-image, none);
+  background-size: cover;
+  background-position: center;
   color: var(--text);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -96,16 +110,19 @@ body {
 }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-/* faint carbon-fibre weave behind gauge clusters */
+/* faint carbon-fibre weave behind gauge clusters, in the theme's gauge colours */
 .carbon {
-  background-color: #0d1116;
+  --weave-a: color-mix(in srgb, var(--gauge-ink) 3.5%, transparent);
+  --weave-b: color-mix(in srgb, var(--gauge-ink) 1.5%, transparent);
+  --weave-c: color-mix(in srgb, var(--gauge-ink) 2.5%, transparent);
+  background-color: color-mix(in srgb, var(--gauge-face) 55%, var(--gauge-edge));
   background-image:
-    linear-gradient(27deg, #151a21 5px, transparent 5px),
-    linear-gradient(207deg, #151a21 5px, transparent 5px),
-    linear-gradient(27deg, #10141a 5px, transparent 5px),
-    linear-gradient(207deg, #10141a 5px, transparent 5px),
-    linear-gradient(90deg, #0f1318 10px, transparent 10px),
-    linear-gradient(#11161c 25%, #0e1217 25%, #0e1217 50%, transparent 50%, transparent 75%, #12171d 75%, #12171d);
+    linear-gradient(27deg, var(--weave-a) 5px, transparent 5px),
+    linear-gradient(207deg, var(--weave-a) 5px, transparent 5px),
+    linear-gradient(27deg, var(--weave-b) 5px, transparent 5px),
+    linear-gradient(207deg, var(--weave-b) 5px, transparent 5px),
+    linear-gradient(90deg, var(--weave-b) 10px, transparent 10px),
+    linear-gradient(var(--weave-c) 25%, transparent 25%, transparent 75%, var(--weave-c) 75%, var(--weave-c));
   background-size: 20px 20px;
   background-position: 0 5px, 10px 0, 0 10px, 10px 5px, 0 0, 0 0;
 }

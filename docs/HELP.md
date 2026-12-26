@@ -326,7 +326,7 @@ them. The page has tabs; each has its own address, such as `/settings/alerts`.
 
 | tab | what it holds |
 |---|---|
-| General | local time zone, when the trading day starts, ISO 4217 display currency for USDT equity and P&L, colour-blind safe colours |
+| General | local time zone, when the trading day starts, ISO 4217 display currency for USDT equity and P&L; Appearance: theme, light or dark, colour-blind safe colours, adding and removing themes (admins), see [Themes](#themes) |
 | Alerts | the alert levels above, keep trade events, desktop pop-ups; Phone alerts: push on this device, test message |
 | Gauges | which risk / BTC RSI gauges Trading shows and which bot gauges Bot Health shows; warn / danger levels for all (the Server page always shows the machine's); each gauge's look: Analog (needle), Digital (lit segments), Trend (the number with a chart of the last hour and how much it moved; warn / danger show as dashed lines; the chart is kept in the browser, so it starts again after a reload and has gaps for time the page was closed) or Ring (the number on a solid disc inside a thick ring that fills clockwise from the top, like a percentage circle; ring and disc take the zone colour, and warn / danger show as ticks across the ring) |
 | Sharing | share links: make, copy and revoke; Public dashboard: choose, preview and publish the bots shown at `/live` (with `dashboard.enabled`). Admins only |
@@ -348,6 +348,71 @@ Some settings live only in `config.yaml` and need a restart:
 | `btcgate` | `enabled`, `memory_mb` |
 | `dashboard` | `enabled`: the public dashboard at `/live` |
 | `bots` | bots defined in the file |
+
+### Themes
+
+A theme changes NFIForge's colours. Three come built in: NFIForge Dark (the standard look), NFIForge Light and NFIForge
+High Contrast (dark and light). Pick one under Settings, General, Appearance. It applies on every device, like other settings.
+**Follow the device** switches between a theme's light and dark looks with the phone or computer.
+
+Gauges take the theme's colours too: face, rim, needle, numbers, and the amber and red warn / danger zones. Sign-in and
+the trade confirm step always keep the standard colours, so a theme can't change how a live trade's confirmation looks.
+
+A theme is a folder: a `theme.json` file of colours, plus a logo, a background picture (and a second one for the dark look) and a browser tab icon if you
+want them. It holds nothing else: no CSS, scripts or web addresses. To make one, download a theme under Settings, General,
+Appearance (you get a `.zip` of its folder), change the colours and the `id`, add or swap the pictures, zip the folder
+and add it back there. A theme with no pictures can also be a single `.json` file, chosen or pasted. Admins can also
+put theme folders or `.json` files in the `themes/` folder inside the data folder (see
+[Data and backups](#data-and-backups)); the list picks them up when Settings is opened again. Adding a theme whose `id`
+you added before replaces it; a `.json` on its own changes the colours and leaves the pictures as they are. If a folder
+or `.json` file in `themes/` already has that name but holds a different theme, adding is refused rather than
+overwriting it: rename or remove that one first.
+
+| picture | file name in the folder | where it shows |
+|---|---|---|
+| logo | `logo.png`, `logo.jpg` or `logo.webp` | top of the menu |
+| background | `background.png`, `.jpg` or `.webp` | behind the pages, under a veil of the theme's page colour |
+| dark background | `background-dark.png`, `.jpg` or `.webp` | instead of the background in the dark look; without it the dark look uses the background too |
+| tab icon | `icon.png`, `.jpg` or `.webp` | the browser tab |
+
+For an example with every picture, add [paper.zip](themes/paper.zip) (Paper: clean like today's most popular
+WordPress themes, warm paper in the light look and carbon fibre in the dark) under Settings, General, Appearance, then pick it.
+
+Pictures must be real PNG, JPG or WebP files of 1 MB or less (file names in any case); SVG isn't accepted. NFIForge serves them itself, so a
+theme never loads anything from the internet. A phone's home-screen icon stays the standard one.
+
+```json
+{
+  "nfiforgeTheme": 1,
+  "id": "solar-night",
+  "name": "Solar Night",
+  "author": "you",
+  "modes": {
+    "dark": {
+      "void": "#14110d", "panel": "#1e1a14", "text": "#f3ead8",
+      "green": "#8fd16a", "red": "#ef6f5e", "amber": "#f0b44c",
+      "brand-a": "#e08a3c", "brand-b": "#d9b35e"
+    }
+  },
+  "radius": 4
+}
+```
+
+| key | meaning |
+|---|---|
+| `nfiforgeTheme` | always `1` for now. A file for a newer NFIForge is refused, not half used |
+| `id` | lowercase letters, digits and dashes, up to 40. `nfiforge-` is kept for the built-in themes |
+| `name`, `author`, `license`, `description` | shown in Settings, one line each; all optional (without a `name` the `id` is shown) |
+| `modes` | `dark`, `light` or both. Each needs `void` (page background), `panel`, `text`, `green` (up), `red` (down), `amber` (warnings) and `brand-a` / `brand-b` (accents) |
+| optional colours | `panel-raised`, `panel-hover`, `line`, `line-bright`, `text-dim`, `text-faint`, `green-dim`, `amber-dim`, `red-dim`, and the see-through `green-glow`, `amber-glow`, `red-glow`, `brand-glow`. Gauges: `gauge-face` (centre of the face), `gauge-edge` (its edge and the dark of the rim), `gauge-rim` (the metal), `gauge-ink` (ticks and labels), `gauge-needle`. Left out, they're mixed from the colours above |
+| `colorBlind` | per mode, the `green` and `red` to use when colour-blind safe colours are on. Left out, the built-in blue and orange are used |
+| `radius` | corner rounding in whole pixels, 0 to 16 |
+| `backgroundShade` | how much of the page colour lies over the background picture, 0.5 to 1 (default 0.75). Higher is easier to read |
+
+Colours are written `#rgb` or `#rrggbb` (glows may add two digits of see-through, `#rrggbbaa`). A theme is refused when
+its text is hard to read (below 4.5:1 against the page and panels) or up and down are hard to see (below 3:1 against
+panels). Smaller issues, such as links that are hard to read, up and down that differ only in hue, or gauge zones that
+are hard to see on the gauge face, are listed as warnings under the theme.
 
 ## NFI extras
 
@@ -491,6 +556,7 @@ The data folder holds:
 | `nfiforge.db` | accounts and sessions, notifications and actions, equity, server and loop-time history, MFE / MAE results, push subscriptions |
 | `settings.json` | the Settings page |
 | `bots.json` | bots added in Manage Bots, with their logins |
+| `themes/` | themes added in Settings, General, Appearance, with their pictures |
 | `vapid.pem` | the push signing key; losing it means every phone has to turn push on again |
 | `btcgate/` | BTCGate's settings, keys, databases and worker log |
 

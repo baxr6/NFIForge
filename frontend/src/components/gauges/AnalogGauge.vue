@@ -4,7 +4,7 @@ import ChromeBezel from "./ChromeBezel.vue"
 import { arcPath, bandPath, clamp, pt, uid } from "./geometry"
 import { useSpring } from "./useSpring"
 
-// needle gauge: black face, chrome bezel, brand-blue accent ring, warning/danger zones, red needle
+// needle gauge in the theme's gauge colours: face, metal bezel, brand-blue accent ring, warning/danger zones, needle
 const props = withDefaults(defineProps<{
   value: number
   min?: number
@@ -67,19 +67,20 @@ const valueText = computed(() => props.value.toFixed(props.decimals))
   <svg :width="size" :height="size" viewBox="0 0 200 200" class="select-none">
     <defs>
       <radialGradient :id="`${id}f`" cx="0.5" cy="0.42" r="0.6">
-        <stop offset="0" stop-color="#151b22" />
-        <stop offset="0.75" stop-color="#07090c" />
-        <stop offset="1" stop-color="#020304" />
+        <stop offset="0" style="stop-color: var(--gauge-face)" />
+        <stop offset="0.75" style="stop-color: var(--gauge-face)" stop-opacity="0.35" />
+        <stop offset="1" style="stop-color: var(--gauge-face)" stop-opacity="0" />
       </radialGradient>
       <radialGradient :id="`${id}c`" cx="0.35" cy="0.3" r="0.8">
-        <stop offset="0" stop-color="#4a525c" />
-        <stop offset="0.5" stop-color="#11151a" />
-        <stop offset="1" stop-color="#000" />
+        <stop offset="0" style="stop-color: var(--gauge-rim)" stop-opacity="0.3" />
+        <stop offset="0.5" style="stop-color: var(--gauge-rim)" stop-opacity="0.06" />
+        <stop offset="1" style="stop-color: var(--gauge-rim)" stop-opacity="0" />
       </radialGradient>
+      <!-- light from the left across the needle -->
       <linearGradient :id="`${id}n`" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#ff7a5c" />
-        <stop offset="0.5" stop-color="#f0566a" />
-        <stop offset="1" stop-color="#c2384a" />
+        <stop offset="0" stop-color="#fff" stop-opacity="0.22" />
+        <stop offset="0.5" stop-color="#fff" stop-opacity="0" />
+        <stop offset="1" stop-color="#000" stop-opacity="0.2" />
       </linearGradient>
       <filter :id="`${id}ns`" x="-50%" y="-50%" width="200%" height="200%">
         <feDropShadow dx="1.5" dy="2.5" stdDeviation="1.6" flood-color="#000" flood-opacity="0.7" />
@@ -91,6 +92,7 @@ const valueText = computed(() => props.value.toFixed(props.decimals))
     </defs>
 
     <ChromeBezel layer="back" />
+    <circle cx="100" cy="100" r="85" fill="var(--gauge-edge)" />
     <circle cx="100" cy="100" r="85" :fill="`url(#${id}f)`" />
 
     <!-- brand-blue accent ring outside the ticks -->
@@ -99,16 +101,18 @@ const valueText = computed(() => props.value.toFixed(props.decimals))
 
     <g v-for="(tick, i) in ticks" :key="i">
       <line :x1="pt(tick.a, 77)[0]" :y1="pt(tick.a, 77)[1]" :x2="pt(tick.a, tick.major ? 66 : 72)[0]" :y2="pt(tick.a, tick.major ? 66 : 72)[1]"
-        stroke="#f2f4f7" :stroke-width="tick.major ? 2.6 : 1.1" :opacity="tick.major ? 1 : 0.75" stroke-linecap="round" />
+        stroke="var(--gauge-ink)" :stroke-width="tick.major ? 2.6 : 1.1" :opacity="tick.major ? 1 : 0.75" stroke-linecap="round" />
       <text v-if="tick.label" :x="pt(tick.a, 55)[0]" :y="pt(tick.a, 55)[1] + 4.5" text-anchor="middle"
-        fill="#f2f4f7" font-family="IBM Plex Sans" font-weight="600" font-size="13">{{ tick.label }}</text>
+        fill="var(--gauge-ink)" font-family="IBM Plex Sans" font-weight="600" font-size="13">{{ tick.label }}</text>
     </g>
 
-    <text x="100" y="125" text-anchor="middle" fill="#f2f4f7" font-family="IBM Plex Sans" font-weight="600" font-size="10.5" letter-spacing="1.4">{{ label.toUpperCase() }}</text>
-    <text x="100" y="143" text-anchor="middle" fill="var(--brand-b)" font-family="IBM Plex Mono" font-size="11.5">{{ valueText }}<tspan fill="#8695a7" font-size="9"> {{ unit }}</tspan></text>
+    <text x="100" y="125" text-anchor="middle" fill="var(--gauge-ink)" font-family="IBM Plex Sans" font-weight="600" font-size="10.5" letter-spacing="1.4">{{ label.toUpperCase() }}</text>
+    <text x="100" y="143" text-anchor="middle" fill="var(--brand-b)" font-family="IBM Plex Mono" font-size="11.5">{{ valueText }}<tspan fill="var(--gauge-ink)" fill-opacity="0.55" font-size="9"> {{ unit }}</tspan></text>
 
-    <path :d="needle" :fill="`url(#${id}n)`" :filter="`url(#${id}ns)`" />
-    <circle cx="100" cy="100" r="9.5" :fill="`url(#${id}c)`" stroke="#000" stroke-width="0.8" />
+    <path :d="needle" fill="var(--gauge-needle)" :filter="`url(#${id}ns)`" />
+    <path :d="needle" :fill="`url(#${id}n)`" />
+    <circle cx="100" cy="100" r="9.5" fill="var(--gauge-edge)" stroke="#000" stroke-width="0.8" />
+    <circle cx="100" cy="100" r="9.5" :fill="`url(#${id}c)`" />
     <circle cx="97" cy="97" r="2.4" fill="#fff" opacity="0.18" />
 
     <ChromeBezel layer="glass" />

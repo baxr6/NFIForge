@@ -5,6 +5,7 @@ import Sidebar from "@/components/layout/Sidebar.vue"
 import LoginGate from "@/components/layout/LoginGate.vue"
 import BottomNav from "@/components/layout/BottomNav.vue"
 import { provideTrading } from "@/lib/trading"
+import { loadThemes, paint, watchTheme } from "@/lib/theme"
 import { watchUpdates } from "@/lib/update"
 import { wide } from "@/lib/viewport"
 import { storeToRefs } from "pinia"
@@ -56,10 +57,12 @@ onMounted(async () => {
   if (!auth.user) await auth.status()
   if (!auth.user || auth.percent) return  // percent-only accounts get the percent view, no live state
   settings.load()
+  loadThemes()
   live.connect()
 })
-// colour-blind safe up / down colours (settings)
+// colour-blind safe up / down colours (settings); the theme's colours, the switch included, go on the page too
 watch(() => settings.s?.colorblind, (on) => document.documentElement.classList.toggle("cb", !!on), { immediate: true })
+watchTheme(() => settings.s)
 // newer release notice: admins only (they're the ones who can update)
 watch(() => auth.isAdmin, (admin) => watchUpdates(admin), { immediate: true })
 watch(() => route.path, closeMenu)
@@ -94,7 +97,8 @@ watch([() => route.meta.section, () => auth.user], ([section]) => { if (auth.use
         <span class="ml-auto h-2 w-2 rounded-full" :style="{ background: live.online ? 'var(--green)' : 'var(--red)' }" />
       </header>
       <main class="flex-1 overflow-auto p-3 sm:p-4 2xl:p-6">
-        <RouterView />
+        <!-- new colours: pages are drawn again so charts take them, except settings, where they're picked -->
+        <RouterView :key="route.path.startsWith('/settings') ? 'settings' : paint" />
       </main>
       <BottomNav class="lg:hidden" :menu-open="menuOpen" @more="openMenu" />
     </div>

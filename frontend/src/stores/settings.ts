@@ -9,6 +9,8 @@ export type Settings = {
   timezone: "utc" | "local"; day_boundary: "utc" | "local"; fiat?: string | null; gauges: Record<string, GaugeSetting>; alerts: AlertSettings
   layouts?: Record<string, PageLayout>
   colorblind?: boolean  // up / down in blue / orange
+  theme?: string  // a theme id (lib/theme.ts)
+  mode?: "dark" | "light" | "system"
   orderflow?: Record<string, number | boolean>  // order flow worker options changed here, over config.yaml's
 }
 

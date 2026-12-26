@@ -35,7 +35,7 @@ export function baseOptions(minimal = false): DeepPartial<ChartOptions> {
       attributionLogo: false,
       panes: { separatorColor: css("--line"), separatorHoverColor: css("--line-bright"), enableResize: true },
     },
-    grid: { vertLines: { visible: false }, horzLines: { visible: !minimal, color: "rgba(36,46,59,0.45)" } },
+    grid: { vertLines: { visible: false }, horzLines: { visible: !minimal, color: alpha(css("--line"), 0.45) } },
     rightPriceScale: { visible: !minimal, borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.08 } },
     leftPriceScale: { visible: false },
     timeScale: { ...time.timeScale, visible: !minimal, borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 4 },

@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 import AccountSection from "@/components/settings/AccountSection.vue"
+import AppearanceSection from "@/components/settings/AppearanceSection.vue"
 import AuditSection from "@/components/settings/AuditSection.vue"
 import OrderflowSection from "@/components/settings/OrderflowSection.vue"
 import PhoneAlerts from "@/components/settings/PhoneAlerts.vue"
@@ -118,12 +119,9 @@ function num(value: string) {
             </span>
           </label>
         </div>
-        <div class="mt-4 flex items-center gap-3">
-          <button role="switch" :aria-checked="!!settings.s.colorblind" class="toggle" :class="{ on: settings.s.colorblind }"
-            @click="settings.s.colorblind = !settings.s.colorblind"><span /></button>
-          <div class="text-sm">Colour-blind safe colours <span class="text-xs text-dim">up / down in blue / orange instead of green / red; open charts change when reloaded</span></div>
-        </div>
       </section>
+
+      <AppearanceSection v-if="tab === 'general'" />
 
       <section v-if="tab === 'alerts'" class="panel p-4">
         <div class="panel-title">Alerts</div>
