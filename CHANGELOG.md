@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.7.1 (2026-12-27)
 
 - Trade actions: a grind buy whose tag has extra text after the level, such as `grind_1_entry g28`, now counts as an open grind. Before, it was missing from **or one grind** and the Grind buys table, and the partial-exit warning didn't show.
 
