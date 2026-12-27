@@ -45,7 +45,7 @@ function pickGrind(level: string) {
 function pickPart(percent: number) { grind.value = ""; part.value = percent }
 const orderDefault = computed(() => live.bots[props.bot]?.config?.order_types?.force_exit ?? live.bots[props.bot]?.config?.order_types?.exit ?? "bot default")
 // nfi v4 grind levels with an open entry: a manual part exit isn't counted against them
-const grindOpen = computed(() => isNfi.value && filledOrders(shownTrade.value).some((order) => /^(grind_\d|buyback_1|rebuy)_entry$/.test(order.ft_order_tag ?? "")))
+const grindOpen = computed(() => isNfi.value && filledOrders(shownTrade.value).some((order) => /^(grind_\d|buyback_1|rebuy)_entry$/.test((order.ft_order_tag ?? "").split(" ")[0])))
 
 function choose(option: Pick) { pick.value = pick.value === option ? "" : option; sent.value = ""; exitStep.value = "form"; part.value = 100; grind.value = ""; price.value = null; ordertype.value = "" }
 function done(msg: string) { pick.value = ""; sent.value = msg }
