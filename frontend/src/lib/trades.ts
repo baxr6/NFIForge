@@ -20,7 +20,7 @@ export function overlay(trade: Trade, candleSec: number): TradeOverlay {
     const entry = isEntry(trade, order)
     const kind = entry ? (first ? "entry" : "dca") : "exit"
     if (entry) first = false
-    const tag = (order.ft_order_tag ?? "").replace(/_entry$/, "").replace(/_/g, " ")
+    const tag = (order.ft_order_tag ?? "").replace(/_entry(?= |$)/, "").replace(/_/g, " ")
     return { time: snap(order.order_filled_timestamp ?? trade.open_timestamp), kind: kind as "entry" | "dca" | "exit", text: kind === "entry" ? trade.enter_tag : tag || undefined, stake: order.cost }
   })
   return {

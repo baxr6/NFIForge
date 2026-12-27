@@ -73,7 +73,9 @@ export function grindBuys(trade: Trade, firstIsGrind = false): GrindBuy[] {
   orders.forEach((order, index) => {
     const tag = String(order.ft_order_tag ?? "")
     if (isEntry(trade, order)) {
-      const level = index === 0 ? (firstIsGrind ? "grind_1" : "") : LEVEL.exec(tag)?.[2] === "entry" ? LEVEL.exec(tag)![1] : ""
+      // an entry tag can carry a suffix after the level ("grind_1_entry g28")
+      const match = LEVEL.exec(tag.split(" ")[0])
+      const level = index === 0 ? (firstIsGrind ? "grind_1" : "") : match?.[2] === "entry" ? match[1] : ""
       if (level) buys.push({ level, order, held: true })
       return
     }

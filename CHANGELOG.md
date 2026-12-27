@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Trade actions: a grind buy whose tag has extra text after the level, such as `grind_1_entry g28`, now counts as an open grind. Before, it was missing from **or one grind** and the Grind buys table, and the partial-exit warning didn't show.
+
 ## 1.7.0 (2026-12-26)
 
 - Theme system: pick a theme under Settings, General, Appearance, with light, dark or follow the device. NFIForge Light and NFIForge High Contrast come built in next to the standard look. Admins can add their own themes: colours, plus a logo, background picture (a second one for the dark look) and browser tab icon if wanted, as a `.zip` of a theme folder or a single `.json`. Any theme can be downloaded to start one, and Help, Themes has an example with pictures, Paper. A theme holds only colours and pictures that NFIForge serves itself, so it can't run code or load anything from the internet. Gauges follow the theme too, warn and danger zones included. Sign-in and the trade confirm step keep the standard look.
