@@ -476,7 +476,7 @@ The Docker image doesn't include BTCGate yet.
 | Trend | up / neutral / down | the daily trend; a description, not a forecast |
 | Big move risk | % | the chance of a 4 h move at least 3x the coin's usual one. About 11 % is normal |
 | Fast volume / fast OI | z-score, flag at 3 | a sudden volume spike, or open interest building fast. A big move is more likely soon, direction unknown |
-| Lock | kind | exchange news against the coin: Binance delisting or monitoring tag, Upbit warning, or a hack |
+| Lock | kind | exchange news against the coin: Binance delisting (lasts 14 days), Binance monitoring tag (until Binance removes it), Upbit warning (until Upbit lifts it, 35 days after its last notice at most), or a hack (7 days) |
 | Unlock | days | a large token unlock (5 %+ of supply) is coming |
 | Buyback /yr | % | what the coin's protocol hands holders a year (buybacks, burns or staking payouts) as % of its market cap, from DefiLlama daily. Shown from 1 %. Information only, not tested |
 

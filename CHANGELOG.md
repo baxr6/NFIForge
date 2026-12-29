@@ -3,6 +3,11 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- BTCGate 2.40.5: coin locks now end. Before, a delisting or an Upbit warning locked a coin for good, so LTC was still locked by a warning from 2022. A delisting now locks for 14 days, an Upbit warning until Upbit lifts it or for 35 days after its last notice.
+- BTCGate 2.40.5: coins that got Binance's monitoring tag in a notice that also removes tags are now locked. Before, they were missed, WIF among them. pipx: `nfiforge update` updates BTCGate too.
+
 ## 1.7.2 (2026-12-29)
 
 Fixes from a full read of the code.
