@@ -1,6 +1,6 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
-import { current } from "@/lib/push"
+import { current, resend } from "@/lib/push"
 
 // who is signed in (the session itself is an HttpOnly cookie the page never sees)
 // what a viewer may see (the server checks every request; this only shapes the menu). null = all
@@ -28,10 +28,14 @@ export const useAuth = defineStore("auth", () => {
     const data = response ? await response.json().catch(() => ({})) : {}
     return { ok: !!response?.ok, d: data, error: response ? (data.detail ?? response.statusText) : "NFIForge isn't reachable" }
   }
+  async function signedIn(result: { ok: boolean; d: User; error: string }) {
+    if (!result.ok) return result.error
+    await resend()  // the page loads again after this
+    user.value = result.d
+    return ""
+  }
   async function login(username: string, password: string) {
-    const result = await post("/api/auth/login", { username, password })
-    if (result.ok) user.value = result.d
-    return result.ok ? "" : result.error
+    return signedIn(await post("/api/auth/login", { username, password }))
   }
   async function logout(everywhere = false) {
     // this device's phone alerts stop with its sign-out
@@ -47,9 +51,7 @@ export const useAuth = defineStore("auth", () => {
     if (!code) return ""
     url.searchParams.delete("pair")
     history.replaceState(null, "", url.pathname + url.search + url.hash)
-    const result = await post("/api/auth/pair", { code })
-    if (result.ok) user.value = result.d
-    return result.ok ? "" : result.error
+    return signedIn(await post("/api/auth/pair", { code }))
   }
   return { user, hasUsers, checked, isAdmin, access, percent, can, status, post, login, logout, claimPairCode }
 })

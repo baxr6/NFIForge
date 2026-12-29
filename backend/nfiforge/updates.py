@@ -25,19 +25,21 @@ def _ver(version: str) -> tuple[int, ...]:
 
 
 async def latest_release(repo: str) -> dict:
-  # a repo's latest github release, cached 6 hours; {} when unknown
-  fetched_at, data = _cache.get(repo, (0.0, None))
-  if time.time() - fetched_at > 6 * 3600 or data is None:
+  # a repo's latest github release, asked for every 6 hours; a failed look keeps the last answer, {} when there's none
+  # yet (asked again after half an hour)
+  fetched_at, data = _cache.get(repo, (0.0, {}))
+  if time.time() - fetched_at > (6 * 3600 if data else 1800):
     try:
       async with httpx.AsyncClient(timeout=8) as client:
         response = await client.get(
           f"https://api.github.com/repos/{repo}/releases/latest", headers={"Accept": "application/vnd.github+json"}
         )
-      data = response.json() if response.status_code == 200 else {}
-    except httpx.HTTPError:
-      data = {}
+      if response.status_code == 200:
+        data = response.json()
+    except (httpx.HTTPError, ValueError):  # ValueError: a page that isn't json
+      pass
     _cache[repo] = (time.time(), data)
-  return data or {}
+  return data
 
 
 def newer(latest: str, current: str) -> bool:

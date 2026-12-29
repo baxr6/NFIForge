@@ -11,17 +11,21 @@ const error = ref("")
 const clock = ref(Date.now() / 1000)
 let timer: ReturnType<typeof setInterval> | undefined
 
+const source = () => `${props.bot}|${props.pair}`
 async function load() {
   clock.value = Date.now() / 1000
   if (!props.bot || !props.pair.includes("/")) { tick.value = null; return }
+  const asked = source()
   const query = new URLSearchParams({ pair: props.pair })
   const response = await fetch(`/api/bots/${encodeURIComponent(props.bot)}/ticker?${query}`).catch(() => null)
-  if (!response?.ok) { error.value = response ? (await response.json().catch(() => ({}))).detail ?? `price failed (${response.status})` : "backend not reachable"; return }
-  tick.value = await response.json()
+  const body = await response?.json().catch(() => null)
+  if (asked !== source()) return  // another pair by now: its price must not show here
+  if (!response?.ok || !body) { error.value = response ? body?.detail ?? `price failed (${response.status})` : "backend not reachable"; return }
+  tick.value = body
   error.value = ""
 }
 // every 3 s while the form is open; a new pair loads at once
-watch(() => `${props.bot}|${props.pair}`, () => { tick.value = null; load() }, { immediate: true })
+watch(source, () => { tick.value = null; error.value = ""; load() }, { immediate: true })
 timer = setInterval(load, 3000)
 onBeforeUnmount(() => clearInterval(timer))
 watch(() => tick.value?.last ?? null, (value) => { now.value = value }, { immediate: true })

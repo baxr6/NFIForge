@@ -30,7 +30,8 @@ def conditions(
   if state and state != "running":
     out.append(("state", "bad", f"{name}: bot is {state}", "no new trades are opened"))
   last = (bot_state.get("health") or {}).get("last_process_ts")
-  if last and now - last > alert_settings.stuck_min * 60:
+  # stopped on purpose, the loop stands still: that's the alert above, not a stuck bot
+  if last and state != "stopped" and now - last > alert_settings.stuck_min * 60:
     out.append(("stuck", "bad", f"{name}: no bot loop for {(now - last) / 60:.0f} min", "the bot may be stuck"))
   for trade in bot_state.get("status") or []:
     liq, rate = trade.get("liquidation_price"), trade.get("current_rate")
@@ -95,10 +96,10 @@ def hold_for(key: str, alert_settings: AlertSettings) -> float:
   return alert_settings.api_down_s if key == "api" else 120 if key == "stream" else 180 if key == "state" else 0
 
 
-# how long a price or memory alert must stay clear before it resolves: a value wobbling around the line raised and
-# resolved it every check (5 min held back 74 % of the liquidation re-raises seen)
+# how long an alert on a value must stay clear before it resolves: one wobbling around the line raised and resolved it
+# every check (5 min held back 74 % of the liquidation re-raises seen, 9 in 10 of the drawdown ones)
 def clear_after(key: str) -> float:
-  return 300 if key.split(":")[0] in ("liq", "cmem") else 0
+  return 300 if key.split(":")[0] in ("liq", "cmem", "ram", "disk", "drawdown") else 0
 
 
 # ===========================================================================

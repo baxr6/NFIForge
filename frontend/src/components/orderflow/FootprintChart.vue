@@ -202,7 +202,7 @@ watch(() => [props.oi, props.derivs, props.showLiq], setDerivs)
 watch(() => props.spotBars, setSpot)
 watch(() => [props.trade, props.tradeMarks], setTrades)
 
-onBeforeUnmount(() => chart?.remove())
+onBeforeUnmount(() => { chart?.remove(); chart = null })  // null: a view timer may still be waiting
 </script>
 
 <template>

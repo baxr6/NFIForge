@@ -47,7 +47,7 @@ from nfiforge.excursions import Excursions
 from nfiforge.fx import CURRENCIES, Fx
 from nfiforge.health import checks
 from nfiforge.hub import Hub
-from nfiforge.push import Push, allowed
+from nfiforge.push import Push, allowed, valid_keys
 from nfiforge.radar import Radar
 from nfiforge.settings import Settings, SettingsStore
 from nfiforge.store import Store
@@ -191,7 +191,10 @@ def create_app(config: AppConfig) -> FastAPI:
           for name, connector in bots.items()
           if connector.state.get("loop_s") is not None
         }
-        await asyncio.to_thread(db.add_server, host.state, loops)
+        try:
+          await asyncio.to_thread(db.add_server, host.state, loops)
+        except Exception as e:  # a full disk or a locked database skips a minute; it used to end the task for good
+          log.warning("server history not saved: %s", e)
 
   @asynccontextmanager
   async def lifespan(app: FastAPI):
@@ -274,14 +277,26 @@ def create_app(config: AppConfig) -> FastAPI:
     "POST /api/update": "update NFIForge",
   }
 
+  # the path these three go by is the one the router uses (scope), never one rebuilt from the Host header
   @app.middleware("http")
   async def _audit(request: Request, call_next):
-    response = await call_next(request)
-    path, route = request.url.path, request.scope.get("route")
+    status = 500  # a change that crashed is logged too
+    try:
+      response = await call_next(request)
+      status = response.status_code
+      return response
+    finally:
+      try:
+        await _log_change(request, status)
+      except Exception:  # the change is made: a full disk here can't read as a failed one (an order sent again)
+        log.exception("audit log not written")
+
+  async def _log_change(request: Request, status: int) -> None:
+    path, route = request.scope["path"], request.scope.get("route")
     if request.method in ("GET", "HEAD", "OPTIONS") or not path.startswith("/api/") or path.startswith(AUDIT_SKIP):
-      return response
+      return
     if route is None:  # no such endpoint
-      return response
+      return
     state, template = request.state, route.path
     user = getattr(state, "user", None)
     who = user["username"] if user else getattr(state, "audit_user", "") or "?"
@@ -292,12 +307,11 @@ def create_app(config: AppConfig) -> FastAPI:
       params = {}  # never log arbitrary path text from a failed validation
     target = getattr(state, "audit_target", None) or ", ".join(str(value) for value in params.values())
     ip = request.client.host if request.client else "?"
-    await asyncio.to_thread(db.add_audit, who, ip, action, target[:200], response.status_code)
-    return response
+    await asyncio.to_thread(db.add_audit, who, ip, action, target[:200], status)
 
   @app.middleware("http")
   async def _auth(request: Request, call_next):
-    path = request.url.path
+    path = request.scope["path"]
     if path.startswith("/api/") and path not in PUBLIC and not path.startswith(SHARED):
       user = await asyncio.to_thread(_session_user, request.cookies.get(COOKIE))
       if (not user or user["role"] != "admin") and request.method == "POST":
@@ -338,9 +352,9 @@ def create_app(config: AppConfig) -> FastAPI:
     response = await call_next(request)
     for key, value in SECURITY_HEADERS.items():
       response.headers.setdefault(key, value)
-    if request.url.path.startswith("/s/"):
+    if request.scope["path"].startswith("/s/"):
       response.headers.update(NO_STORE)
-    if request.url.path in ("/live", "/live/"):
+    if request.scope["path"] in ("/live", "/live/"):
       response.headers.update(
         {
           "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -350,6 +364,14 @@ def create_app(config: AppConfig) -> FastAPI:
         }
       )
     return response
+
+  # a bot that is down or refuses the login, on any route that asks it something
+  @app.exception_handler(httpx.HTTPError)
+  @app.exception_handler(AuthError)
+  async def _bot_down(request: Request, error: Exception):
+    name = request.path_params.get("name") or "the bot"
+    detail = str(error) if isinstance(error, AuthError) else f"can't reach {name}: {_bot_error(error)}"
+    return JSONResponse({"detail": detail}, status_code=502)
 
   def _start_session(request: Request, response: Response, user: dict) -> None:
     session_id, sid_hash = new_secret()
@@ -386,8 +408,8 @@ def create_app(config: AppConfig) -> FastAPI:
       raise HTTPException(429, f"too many failed sign-ins, try again in {wait / 60:.0f} min")
     user = db.user_by_name(str(body.get("username") or ""))
     request.state.audit_user = str(body.get("username") or "")[:40]
+    limiter.fail(who)  # counted before the slow check, so guesses sent together can't all pass; cleared when right
     if not await asyncio.to_thread(check_login, user, str(body.get("password") or "")):
-      limiter.fail(who)
       raise HTTPException(401, "wrong username or password")
     limiter.clear(who)
     _start_session(request, response, user)
@@ -407,8 +429,8 @@ def create_app(config: AppConfig) -> FastAPI:
     p256dh, auth = keys.get("p256dh"), keys.get("auth")
     if not (isinstance(endpoint, str) and len(endpoint) <= 1024 and allowed(endpoint)):
       raise HTTPException(400, "not a browser push address")
-    if not (isinstance(p256dh, str) and isinstance(auth, str) and len(p256dh) <= 128 and len(auth) <= 64):
-      raise HTTPException(400, "missing push keys")
+    if not (isinstance(p256dh, str) and isinstance(auth, str) and valid_keys(p256dh, auth)):
+      raise HTTPException(400, "missing or broken push keys")
     db.add_push(request.state.user["id"], endpoint, p256dh, auth, request.headers.get("user-agent", "")[:200])
     return {"ok": True}
 
@@ -447,7 +469,7 @@ def create_app(config: AppConfig) -> FastAPI:
     if problem := password_problem(new):
       raise HTTPException(422, problem)
     db.update_user(user["id"], pw=await asyncio.to_thread(hash_password, new))
-    db.end_sessions(user["id"])  # other devices sign in again
+    db.end_sessions(user["id"], keep_push=body.get("push"))  # other devices sign in again; this one keeps its alerts
     _start_session(request, response, user)
     return {"ok": True}
 
@@ -699,7 +721,8 @@ def create_app(config: AppConfig) -> FastAPI:
       connector.clear_logs()
     if "radar" in parts and connector.radar:
       connector.radar = Radar(db, name)
-    await connector.sync_history(True)  # remembers the database as it is now: the fresh-database warning goes
+    with contextlib.suppress(httpx.HTTPError, AuthError):  # bot down: cleared all the same, read at the next sync
+      await connector.sync_history(True)  # remembers the database as it is now: the fresh-database warning goes
     return {"cleared": gone}
 
   # ===========================================================================
@@ -721,7 +744,24 @@ def create_app(config: AppConfig) -> FastAPI:
         return str(body.get("error") or body.get("detail") or body)
       except ValueError:
         return f"HTTP {e.response.status_code}"
-    return f"{type(e).__name__}: {e}"
+    if isinstance(e, httpx.TimeoutException):
+      return "no answer in time"
+    return f"{type(e).__name__}: {e}".removesuffix(": ")
+
+  # sent, but the answer never came: the bot runs an order after its current loop, so it may have gone through
+  def _unsure(e: Exception) -> bool:
+    lost = (httpx.ReadTimeout, httpx.WriteTimeout, httpx.ReadError, httpx.WriteError, httpx.RemoteProtocolError)
+    if isinstance(e, httpx.HTTPStatusError):  # a proxy in front of the bot gave up waiting
+      return e.response.status_code == 504
+    return isinstance(e, (*lost, ValueError))  # ValueError: an answer that can't be read
+
+  # every action is kept as a notification. the order is out by then: a full disk can't make it read as failed
+  def _note_action(bot: str, level: str, path: str, title: str, detail: str) -> None:
+    try:
+      note = db.add_note(bot, "action", level, path, title, detail)
+      hub.publish({"type": "notification", "data": note})
+    except Exception:
+      log.exception("not kept as a notification: %s: %s (%s)", bot, title, detail)
 
   # accept: what may be typed back on a live bot (coin or pair for trades, the bot's name for bot control)
   async def _live_check(connector: BotConnector, body: dict, accept: tuple[str, ...]) -> bool:
@@ -756,16 +796,11 @@ def create_app(config: AppConfig) -> FastAPI:
     try:
       result = await connector.client.act(method, path, payload or None)
     except Exception as e:
-      error = _bot_error(e)
-      hub.publish(
-        {
-          "type": "notification",
-          "data": db.add_note(
-            connector.bot.name, "action", "bad", path, f"{title} failed", f"{error} · sent {json.dumps(payload)}"
-          ),
-        }
-      )
-      raise HTTPException(502, f"{connector.bot.name}: {error}") from e
+      unsure = _unsure(e)
+      error = "no answer, it may have gone through: check the bot before sending again" if unsure else _bot_error(e)
+      outcome = "no answer" if unsure else "failed"
+      _note_action(connector.bot.name, "bad", path, f"{title} {outcome}", f"{error} · sent {json.dumps(payload)}")
+      raise HTTPException(504 if unsure else 502, f"{connector.bot.name}: {error}") from e
     # freqtrade answers a refused force entry with 200 and an error status, a refused blacklist entry with errors
     errors = result.get("errors") if isinstance(result, dict) else None
     bad = (
@@ -785,15 +820,8 @@ def create_app(config: AppConfig) -> FastAPI:
       if failed
       else ("info", str(result.get("result") or result.get("status") or "") if isinstance(result, dict) else "")
     )
-    note = db.add_note(
-      connector.bot.name,
-      "action",
-      level,
-      path,
-      f"{title}{' failed' if failed else ''}",
-      " · ".join(part for part in (detail, f"sent {json.dumps(payload)}") if part),
-    )
-    hub.publish({"type": "notification", "data": note})
+    sent = " · ".join(part for part in (detail, f"sent {json.dumps(payload)}") if part)
+    _note_action(connector.bot.name, level, path, f"{title}{' failed' if failed else ''}", sent)
     if failed:
       raise HTTPException(502, f"{connector.bot.name}: {bad}")
     return result
@@ -819,19 +847,21 @@ def create_app(config: AppConfig) -> FastAPI:
   async def _open_trade(connector: BotConnector, body: dict) -> dict:
     try:
       trade_id = int(body.get("tradeid"))
-      trade = await connector.client.get(f"/trade/{trade_id}")
     except (TypeError, ValueError) as e:
       raise HTTPException(422, "tradeid must be a number") from e
+    try:
+      trade = await connector.client.get(f"/trade/{trade_id}")
     except httpx.HTTPStatusError as e:
-      raise HTTPException(404, f"no trade {body.get('tradeid')} on {connector.bot.name}") from e
-    except httpx.HTTPError as e:
-      raise HTTPException(502, f"can't reach {connector.bot.name}: {_bot_error(e)}") from e
+      if e.response.status_code != 404:
+        raise
+      raise HTTPException(404, f"no trade {trade_id} on {connector.bot.name}") from e
     if not trade.get("is_open"):
       raise HTTPException(409, f"trade {trade_id} is already closed")
     return trade
 
-  # new trade, or an add to an open one (same pair and side; the entry tag becomes the order's tag, so nfi v4 counts
-  # an add tagged grind_2_entry as grind 2)
+  # new trade, or an add to the open one given as tradeid (same pair and side; the entry tag becomes the order's tag, so
+  # nfi v4 counts an add tagged grind_2_entry as grind 2). freqtrade itself goes by the pair alone: an add to a trade
+  # that closed meanwhile opens a new one, a new trade on a pair it holds is an add, on that trade's side
   @app.post("/api/trade/{name}/enter")
   async def trade_enter(name: str, body: dict, request: Request):
     connector = _trading_bot(name)
@@ -843,10 +873,18 @@ def create_app(config: AppConfig) -> FastAPI:
       raise HTTPException(422, "entry tag is too long")
     payload = {"pair": pair, "side": side, "entry_tag": tag, "ordertype": _ordertype(body)}
     payload |= {key: _positive_number(body, key) for key in ("price", "stakeamount", "leverage")}
-    # an add with no stake gets a whole new trade's stake (the strategy's sizing only runs on a first entry)
-    holds = any(trade.get("pair") == pair for trade in connector.state["status"] or [])
-    if holds and not payload.get("stakeamount"):
-      raise HTTPException(422, f"{connector.bot.name} already holds {pair}: give a stake for the add")
+    if body.get("tradeid") in (None, ""):
+      held = next((trade for trade in connector.state["status"] or [] if trade.get("pair") == pair), None)
+      if held:
+        raise HTTPException(409, f"{connector.bot.name} already holds {pair}: add to trade {held['trade_id']} instead")
+    else:
+      trade = await _open_trade(connector, body)
+      trade_side = "short" if trade.get("is_short") else "long"
+      if (trade["pair"], trade_side) != (pair, side):
+        raise HTTPException(409, f"trade {trade['trade_id']} is {trade_side} {trade['pair']}, not {side} {pair}")
+      # an add with no stake gets a whole new trade's stake (the strategy's sizing only runs on a first entry)
+      if not payload.get("stakeamount"):
+        raise HTTPException(422, "give a stake for the add")
     payload = {key: value for key, value in payload.items() if value is not None}
     return await _trade_action(
       request, body, connector, f"enter {side} ({tag})", pair, "POST", "/forceenter", payload, accept=_coin(pair)
@@ -1373,7 +1411,8 @@ def create_app(config: AppConfig) -> FastAPI:
       return
     await websocket.accept()
     queue = hub.subscribe()
-    try:
+
+    async def snapshot() -> None:
       # with the events kept so far, so the event stream isn't empty after a reload. only the user's bots
       mine = {name: connector for name, connector in bots.items() if access.bot(name)}
       await websocket.send_json(
@@ -1385,24 +1424,39 @@ def create_app(config: AppConfig) -> FastAPI:
       )
       if access.page("server"):
         await websocket.send_json({"type": "host", "data": host.state})
-      checked = time.monotonic()
+
+    try:
+      await snapshot()
+      checked = sent = time.monotonic()
       while True:
         # a signed out, blocked or removed user's open socket closes within 30 s; changed access applies then too
         if time.monotonic() - checked > 30:
+          allowed = user["role"], user["access"]
           if not (user := await asyncio.to_thread(_session_user, session_id)) or (access := Access(user)).percent:
             await websocket.close(code=4401)
             return
+          if (user["role"], user["access"]) != allowed:
+            await snapshot()  # a bot given comes whole, one taken away goes
           checked = time.monotonic()
-        with contextlib.suppress(TimeoutError):
-          msg = await asyncio.wait_for(queue.get(), 30)
-          if not access.message(msg):
-            continue
-          if msg["type"] == "notifications_read":  # only to the user who read, with the count of what they see
-            if msg["data"]["user"] != user["id"]:
-              continue
-            unread = db.unread(**_notes_seen(access), user_id=user["id"])
-            msg = {**msg, "data": {"read": db.read_marker(user["id"]), "unread": unread}}
+        if time.monotonic() - sent > 20:  # nothing to say: the page takes a minute of silence for a dead connection
+          await websocket.send_json({"type": "ping"})
+          sent = time.monotonic()
+        try:
+          msg = await asyncio.wait_for(queue.get(), 10)
+        except TimeoutError:
+          continue
+        if msg["type"] == "resync":  # this browser was too slow and messages were dropped: everything again
+          await snapshot()
+        elif not access.message(msg):
+          continue
+        elif msg["type"] != "notifications_read":
           await websocket.send_json(msg)
+        elif msg["data"]["user"] == user["id"]:  # only to the user who read, with the count of what they see
+          unread = db.unread(**_notes_seen(access), user_id=user["id"])
+          await websocket.send_json({**msg, "data": {"read": db.read_marker(user["id"]), "unread": unread}})
+        else:
+          continue
+        sent = time.monotonic()
     except WebSocketDisconnect:
       pass
     finally:
@@ -1438,6 +1492,7 @@ def create_app(config: AppConfig) -> FastAPI:
       file_path = os.path.realpath(os.path.join(root, path))
       if path and file_path.startswith(root + os.sep) and os.path.isfile(file_path):
         return FileResponse(file_path)
-      return FileResponse(web / "index.html")
+      # asked for again each time (a 304 when unchanged): it names the hashed files, which an update replaces
+      return FileResponse(web / "index.html", headers={"Cache-Control": "no-cache"})
 
   return app

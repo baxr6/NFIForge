@@ -1,4 +1,4 @@
-import { ref } from "vue"
+import { defineAsyncComponent, ref, type Component } from "vue"
 
 // newer release notice for admins (the backend asks github at most every 6 hours); shown in the sidebar and as a dot on
 // the phone tab bar's More. button: this install can update itself from the page (pipx + systemd, not docker)
@@ -58,3 +58,16 @@ export async function startUpdate() {
 export function resetUpdate() {
   updating.value = null
 }
+
+// a page file didn't load: after an update this tab asks for files the new version no longer has, so load the page
+// again (or the one asked for). the same version still served means the server is only away for a moment
+export async function missingFile(path?: string) {
+  const served = await fetch("/", { cache: "no-store" }).then((response) => response.text()).catch(() => "")
+  const mine = document.querySelector("script[type=module][src]")?.getAttribute("src")
+  if (!mine || !served.includes("<script") || served.includes(mine)) return
+  if (path) location.assign(path)
+  else location.reload()
+}
+
+export const lazy = (load: () => Promise<{ default: Component }>) =>
+  defineAsyncComponent(() => load().catch((error) => { missingFile(); throw error }))

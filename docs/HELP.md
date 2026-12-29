@@ -272,7 +272,9 @@ Safety rules:
 
 - Every action shows what will be sent before it goes.
 - On a **live bot** (`dry_run: false`, checked fresh each time) you type the coin, or the bot's name, to confirm.
-- Actions are sent once and never retried.
+- Actions are sent once and never retried. When the bot gives no answer in time, the action may still have gone
+  through: the form says so and keeps **send** off, so look at the bot first.
+- An add goes to the trade its form was opened from. If that trade has closed meanwhile, nothing is sent.
 - Every action is logged under **Notifications → actions** with who sent it and the bot's answer.
 - The entry, add and exit forms show the live price, bid and ask every 3 s. **use** puts the ask (buying) or bid
   (selling) in the limit price, and a warning shows when a limit would fill straight away.
@@ -307,6 +309,9 @@ NFIForge checks every bot and the server and raises an alert when something need
 | RAM | server RAM above 92 % |
 | container memory | a container above 90 % of its memory limit |
 | container killed or restarted | an out-of-memory kill or a restart |
+
+Liquidation, drawdown, disk and memory alerts close after 5 minutes back within the level, so a value moving around it
+doesn't raise the same alert again and again.
 
 With BTCGate on, its alerts (forced dump, forced squeeze, catch-up, lock, scanner, book) join the list under their own
 filter.

@@ -121,9 +121,11 @@ harden_compose() {  # compose file
   ok "compose file hardened: the whole-disk mount is gone"
 }
 
+quoted() { local text=${1//\\/\\\\}; printf '"%s"' "${text//\"/\\\"}"; }  # as yaml text, whatever is in it
 bot_yaml() {  # number -> the config.yaml entry for the BOT_* answers
-  printf '  - name: "%s"\n    url: %s\n    username: %s\n    password_env: NFIFORGE_PW_%s\n' "$BOT_NAME" "$BOT_URL" "$BOT_USER" "$1"
+  printf '  - name: %s\n    url: %s\n    username: %s\n    password_env: NFIFORGE_PW_%s\n' "$(quoted "$BOT_NAME")" "$BOT_URL" "$(quoted "$BOT_USER")" "$1"
 }
+config_port() { awk '/^port:/ {port = $2} END {print port ? port : 8880}' "$DIR/config.yaml"; }  # 8880 when it isn't set
 
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # accounts live in nfiforge's database; the running container's own cli makes them (it prompts for the password)
@@ -199,9 +201,9 @@ if [[ -n $PHONE ]]; then
   # ===========================================================================
   # PHONE: one-time sign-in link for a user; the link holds a code that works once, never a password
   # ===========================================================================
-  PORT=$(grep -E '^port:' "$DIR/config.yaml" | awk '{print $2}')
+  PORT=$(config_port)
   TS=$(tailscale_ip)
-  HOSTS=$(grep -E '^host:' "$DIR/config.yaml" | cut -d: -f2-)
+  HOSTS=$(grep -E '^host:' "$DIR/config.yaml" | cut -d: -f2- || true)
   LAN=""; grep -qE '0\.0\.0\.0' <<<"$HOSTS" && LAN=1
   TSON=""; [[ -n $TS && ( -n $LAN || $HOSTS == *"$TS"* ) ]] && TSON=1
   SERVE=$(serve_url "$PORT"); [[ -n $SERVE ]] && TSON=1
@@ -247,7 +249,7 @@ if [[ -n $ADD ]]; then
   last=$(grep -oE '^NFIFORGE_PW_[0-9]+' "$DIR/.env" | sed 's/.*_//' | sort -n | tail -1 || true)
   n=$(( ${last:-0} + 1 ))
   ask_bot "$n" "$DEFURL"
-  grep -qF "name: \"$BOT_NAME\"" "$DIR/config.yaml" && die "a bot called $BOT_NAME already exists; nothing changed"
+  grep -qF "name: $(quoted "$BOT_NAME")" "$DIR/config.yaml" && die "a bot called $BOT_NAME already exists; nothing changed"
   BK="$DIR/backups/$(date +%Y%m%d-%H%M%S)-add-bot"
   mkdir -p "$BK" && cp -a "$DIR/config.yaml" "$BK/" && cp -a "$DIR/.env" "$BK/.env" && chmod 600 "$BK/.env" || die "backup failed, nothing changed"
   # if nfiforge won't start with the new bot, put the old files back and start that
@@ -481,7 +483,7 @@ fi
 say ""
 RECREATED=1  # from here a failed update has to swap the old image back, not just start the container
 if ! out=$(cd "$DIR" && "${COMPOSE[@]}" up -d --force-recreate 2>&1); then printf '%s\n' "$out" >&2; die "could not start the container"; fi
-PORT=$(grep -E '^port:' "$DIR/config.yaml" | awk '{print $2}')
+PORT=$(config_port)
 for _ in $(seq 1 40); do
   docker exec "$CONTAINER" python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:$PORT/api/health', timeout=2)" >/dev/null 2>&1 && break
   sleep 1

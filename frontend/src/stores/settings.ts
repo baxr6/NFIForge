@@ -21,21 +21,27 @@ export const useSettings = defineStore("settings", () => {
   const error = ref<string | null>(null)
   const savedAt = ref<Date | null>(null)
   let clean = ""  // last state the server has; changes are saved only when they differ from it
+  let timer = 0  // set while an edit waits for its save
 
-  // server copy (first load or pushed from another tab): take it without saving it back
+  // server copy (first load, after a reconnect, or pushed after a save here or in another tab): take it without saving
+  // it back. an edit not saved yet stays, and one whose save failed is tried again
   function adopt(data: Settings) {
-    clean = JSON.stringify(data)
-    s.value = data
+    const text = JSON.stringify(data), edited = JSON.stringify(s.value) !== clean
+    if (text === clean) { if (edited && !timer) save(); return }
+    clean = text
+    if (!edited || !(timer || saving.value)) s.value = data
   }
 
   async function load() {
-    const response = await fetch("/api/settings")
-    if (response.ok) adopt(await response.json())
-    else error.value = `could not load settings (${response.status})`
+    const response = await fetch("/api/settings").catch(() => null)
+    if (response?.ok) adopt(await response.json())
+    else error.value = `could not load settings (${response?.status ?? "NFIForge isn't reachable"})`
   }
 
   // only admins change settings (layouts included); a viewer's edits stay on that screen
   async function save() {
+    if (saving.value) { timer = window.setTimeout(save, 500); return }  // one at a time, so the newest lands last
+    timer = 0
     if (!s.value || !useAuth().isAdmin) return
     const body = JSON.stringify(s.value)
     if (body === clean) return
@@ -58,7 +64,6 @@ export const useSettings = defineStore("settings", () => {
   }
 
   // every change saves itself half a second later
-  let timer = 0
   watch(s, () => {
     clearTimeout(timer)
     timer = window.setTimeout(save, 500)

@@ -12,6 +12,7 @@ import { useHistory } from "@/lib/history"
 import { overlay, pairMarks, type Trade } from "@/lib/trades"
 import { look, pair, TF_SEC } from "@/lib/orderflowState"
 import { useLive } from "@/stores/live"
+import { useSettings } from "@/stores/settings"
 import { wide } from "@/lib/viewport"
 
 // footprint of one pair on the selected bot's exchange: recorded live by the order flow worker from when the pair is
@@ -96,7 +97,7 @@ async function refresh() {
     data.value = { ...current, bars: [...current.bars.filter((bar) => bar.t < last), ...newer.bars], big: [...current.big.filter((trade) => trade[0] / 1000 < last), ...newer.big], cover: newer.cover }
     error.value = ""
   } catch (e) {
-    error.value = String((e as Error).message ?? e)
+    if (ticket === seq) error.value = String((e as Error).message ?? e)
   }
 }
 watch([() => bot.value?.name, pair, () => look.tf], () => { data.value = null; load() }, { immediate: true })
@@ -105,12 +106,12 @@ watch([() => bot.value?.name, pair, () => look.tf], () => { data.value = null; l
 const derivs = ref<Derivs | null>(null)
 let derivSeq = 0
 async function loadDerivs() {
-  const current = data.value
+  const current = data.value, ticket = ++derivSeq
   if (!bot.value || !pair.value || current?.market !== "swap" || (!look.oi && !look.liq)) { derivs.value = null; return }
-  const ticket = ++derivSeq
   const query = new URLSearchParams({ bot: bot.value.name, pair: pair.value, tf: look.tf })
   const response = await fetch(`/api/orderflow/derivs?${query}`).catch(() => null)
-  if (ticket === derivSeq && response?.ok) derivs.value = parseDerivs(await response.json())
+  const body = response?.ok ? await response.json() : null
+  if (body && ticket === derivSeq) derivs.value = parseDerivs(body)
 }
 watch(() => [data.value?.market, look.oi, look.liq], loadDerivs)
 
@@ -119,11 +120,12 @@ const spotPair = computed(() => pair.value.replace(/:.*$/, ""))
 const spotBars = ref<Bar[] | null>(null)
 let spotSeq = 0
 async function loadSpot() {
-  if (!bot.value || !pair.value || data.value?.market !== "swap" || !look.spotCvd) { spotBars.value = null; return }
   const ticket = ++spotSeq
+  if (!bot.value || !pair.value || data.value?.market !== "swap" || !look.spotCvd) { spotBars.value = null; return }
   const query = new URLSearchParams({ bot: bot.value.name, pair: spotPair.value, tf: look.tf, market: "spot" })
   const response = await fetch(`/api/orderflow/bars?${query}`).catch(() => null)
-  if (ticket === spotSeq && response?.ok) spotBars.value = parse(await response.json()).bars
+  const body = response?.ok ? await response.json() : null
+  if (body && ticket === spotSeq) spotBars.value = parse(body).bars
 }
 watch(() => [data.value?.market, look.spotCvd], loadSpot)
 watch([() => bot.value?.name, pair, () => look.tf], () => (spotBars.value = null))
@@ -154,8 +156,8 @@ async function loadHeat() {
   const sec = tfSec.value
   const query = new URLSearchParams({ bot: bot.value.name, pair: pair.value, tf: look.tf, start: String(visible.from - sec), end: String(visible.to + 2 * sec), per_bar: String(perBar), rows: String(rows) })
   const response = await fetch(`/api/orderflow/heat?${query}`).catch(() => null)
-  if (ticket !== heatSeq || !response?.ok) return
-  heat.value = parseHeat(await response.json())
+  const body = response?.ok ? await response.json() : null
+  if (body && ticket === heatSeq) heat.value = parseHeat(body)
 }
 function onView(visible: { from: number; to: number; barPx: number; rowPx: number }) {
   view.value = visible
@@ -163,7 +165,7 @@ function onView(visible: { from: number; to: number; barPx: number; rowPx: numbe
   viewTimer = window.setTimeout(loadHeat, 250)
 }
 watch(() => [look.heat, look.walls, look.imb], loadHeat)
-watch([() => bot.value?.name, pair, () => look.tf], () => (heat.value = null))
+watch([() => bot.value?.name, pair, () => look.tf], () => { heatSeq++; heat.value = null })
 let heatTimer = 0
 onMounted(() => (heatTimer = window.setInterval(loadHeat, 5000)))
 onBeforeUnmount(() => { clearInterval(heatTimer); clearTimeout(viewTimer) })
@@ -289,7 +291,8 @@ const MARK_NAME: Record<MarkKind, string> = {
   "abs-high": "absorption high", "abs-low": "absorption low", "div-bear": "bearish delta divergence", "div-bull": "bullish delta divergence",
 }
 const markTip = (kind: string) => `${MARK_INFO[`${kind}-high` as MarkKind] ?? MARK_INFO["div-bear"]}. ${MARK_INFO[`${kind}-low` as MarkKind] ?? MARK_INFO["div-bull"]}`
-const fmtTime = (time: number) => new Date(time * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+const app = useSettings()
+const fmtTime = (time: number) => new Date(time * 1000).toLocaleString("en-GB", { timeZone: app.s?.timezone === "local" ? undefined : "UTC", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
 const fmtMs = (ms: number) => fmtTime(ms / 1000)
 const fmtP = (price: number) => (step.value ? price.toFixed(Math.max(0, Math.ceil(-Math.log10(step.value) - 1e-9))) : String(price))
 const historyFrom = computed(() => data.value?.cover[0] ?? null)

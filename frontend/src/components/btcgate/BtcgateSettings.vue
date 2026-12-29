@@ -54,8 +54,15 @@ function missing(item: Item): string[] {
   })
 }
 
+async function put(body: object, done: string) {
+  msg.value = ""; err.value = ""
+  const response = await fetch("/api/btcgate/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null)
+  const result = response ? await response.json().catch(() => ({})) : { detail: "NFIForge isn't reachable" }
+  if (response?.ok) { take(result); msg.value = done }
+  else err.value = typeof result.detail === "string" ? result.detail : (result.detail?.[0]?.msg ?? "not saved")
+}
 async function save() {
-  saving.value = true; msg.value = ""; err.value = ""
+  saving.value = true
   const body = {
     switches: switches.value,
     alerts: { ...alerts.value, coins: alerts.value.coins.split(/[\s,]+/).filter(Boolean) },
@@ -64,16 +71,10 @@ async function save() {
     coins: coins.value,
     book_alerts: bookAlerts.value,
   }
-  const response = await fetch("/api/btcgate/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null)
-  const result = response ? await response.json().catch(() => ({})) : {}
+  await put(body, "saved · the worker restarts to use it (about 15 s, labels back after its next pass)")
   saving.value = false
-  if (response?.ok) { take(result); msg.value = "saved · the worker restarts to use it (about 15 s, labels back after its next pass)" }
-  else err.value = typeof result.detail === "string" ? result.detail : (result.detail?.[0]?.msg ?? "not saved")
 }
-async function clearKey(name: string) {
-  const response = await fetch("/api/btcgate/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ secrets: { [name]: "" } }) }).catch(() => null)
-  if (response?.ok) { take(await response.json()); msg.value = "key removed · the worker restarts" }
-}
+const clearKey = (name: string) => put({ secrets: { [name]: "" } }, "key removed · the worker restarts")
 const KEYS = [
   { name: "coinalyze_api_key", label: "Coinalyze API key", help: "for direction (liquidations, crowd, taker)" },
   { name: "telegram_token", label: "Telegram bot token", help: "from @BotFather" },

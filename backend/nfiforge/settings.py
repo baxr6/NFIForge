@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from nfiforge.fx import CURRENCIES
+
+log = logging.getLogger(__name__)
 
 
 class GaugeSetting(BaseModel):
@@ -93,8 +96,31 @@ class SettingsStore:
     self.path = Path(data_dir) / "settings.json"
     self.settings = self._load()
 
+  def _read(self) -> Settings:
+    if not self.path.exists():
+      return Settings()
+    try:
+      saved = json.loads(self.path.read_text())
+      while True:
+        try:
+          return Settings.model_validate(saved)
+        except ValidationError as e:
+          # a value this version doesn't know (back to an older one, a hand edit): that one starts on its default
+          *parents, key = e.errors()[0]["loc"]
+          part = saved
+          for parent in parents:
+            part = part[parent]
+          del part[key]
+          log.warning("settings.json: %s not valid, using the default", ".".join(str(name) for name in (*parents, key)))
+    except (ValueError, KeyError, IndexError, TypeError):  # not json, or nothing in it to leave out
+      pass
+    aside = self.path.with_name("settings.json.damaged")
+    log.error("settings.json can't be read: starting on the defaults, the file is kept as %s", aside)
+    os.replace(self.path, aside)
+    return Settings()
+
   def _load(self) -> Settings:
-    settings = Settings.model_validate(json.loads(self.path.read_text())) if self.path.exists() else Settings()
+    settings = self._read()
     for key, gauge in GAUGE_DEFAULTS.items():
       settings.gauges.setdefault(key, gauge.model_copy())
     return settings

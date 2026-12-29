@@ -88,6 +88,7 @@ const calendar = computed(() => {
       <img src="/logo.png" alt="" class="h-6 w-6" style="filter: drop-shadow(0 0 6px var(--brand-glow))" />
       <h1 class="text-xl font-semibold">{{ page?.title || "Results" }}</h1>
       <span v-if="page" class="text-xs text-dim num">updated {{ new Date(page.ts).toLocaleTimeString("en-GB", { hour12: false }) }} · every 30 s</span>
+      <span v-if="error && page" class="text-xs text-down">not updating: {{ error }}</span>
       <span class="ml-auto" />
       <template v-if="user">
         <span class="text-xs text-dim">{{ user }}</span>

@@ -240,11 +240,13 @@ async def rest_trades(
         keep(batch)
         newest = max((fetched["timestamp"] for fetched in batch), default=cursor)
         if newest <= cursor:
-          if len(batch) < 1000:
-            cursor = end  # caught up with the newest trade
-            break
-          newest = cursor + 1  # a full page inside one millisecond
-        cursor = newest
+          if len(batch) >= 1000:
+            newest = cursor + 1  # a full page inside one millisecond
+          elif ccxt_id(exchange.id) == "binance":
+            newest = cursor + 3_600_000  # it answers one hour from since=: a quiet hour, not the end
+          else:
+            newest = end  # caught up with the newest trade
+        cursor = min(newest, end)
         if progress:
           progress(cursor)
     except ccxtpro.ExchangeError as e:  # refused (too long ago): what came before it still counts

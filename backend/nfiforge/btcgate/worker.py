@@ -9,6 +9,7 @@ import argparse
 import contextlib
 import json
 import logging
+import math
 import os
 import re
 import signal
@@ -35,7 +36,7 @@ from btcgate.engine import BTCGateEngine
 from btcgate.scanner import CHECK_NAMES, REVIEW_AT, btcgate_scan_new, btcgate_scan_text
 from btcgate.settings import btcgate_settings
 
-from nfiforge.btcgate.settings import OFF, SECRETS
+from nfiforge.btcgate.settings import FIRST_SETTINGS, OFF, SECRETS
 
 log = logging.getLogger("nfiforge.btcgate")
 
@@ -43,14 +44,6 @@ TF_MS = {"5m": 300_000, "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d":
 KEEP = BTCGateEngine.STARTUP + 100  # candles kept per coin and timeframe
 STALE_DAYS = 3  # candle files of coins left this long are deleted
 EMPTY = pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
-# first start: the ledger on, nothing that needs other bots (the settings page comes later)
-# new installs watch the bots' coins: full (~150 coins) keeps a core busy, too much for a small vps
-FIRST_SETTINGS = {
-  "coins": "bots",
-  "ledger": {"test_signals": True},
-  "probes": {"enabled": False},
-  "book": {"enabled": False},
-}
 FIRST_SECRET = {"flow": {"coinalyze_api_key": ""}}  # direction label; paste the key, restart nfiforge
 # coin list = nexusforge's pairlist on binance: top 200 by volume, then age / price / spread / range filters, top 150
 CANDIDATES, COINS, MIN_DAYS, LOW_PRICE, MAX_SPREAD = 200, 150, 60, 0.003, 0.005
@@ -72,10 +65,21 @@ EVENT_DAYS = 7
 SCAN_EVERY, RECOVERY_EVERY = 1800, 6 * 3600  # signals.jsonl starts over above this (nfiforge follows it from its end)
 
 
+def plain(value):
+  # what json can hold: numpy values as python's own, NaN and infinity as null (a page can't be sent with them)
+  if isinstance(value, dict):
+    return {key: plain(item) for key, item in value.items()}
+  if isinstance(value, (list, tuple)):
+    return [plain(item) for item in value]
+  if isinstance(value, np.generic):
+    value = value.item()
+  return None if isinstance(value, float) and not math.isfinite(value) else value
+
+
 def write_json(path: Path, data: dict) -> None:
   # a temp name per thread: the candle threads report progress at the same time
   tmp_path = path.with_name(f".{path.name}.{threading.get_ident()}.tmp")
-  tmp_path.write_text(json.dumps(data, default=str))
+  tmp_path.write_text(json.dumps(plain(data), default=str))
   os.replace(tmp_path, path)
 
 
@@ -119,7 +123,11 @@ class Candles:
     df = self.frames.get((pair, timeframe))
     if df is None:
       path = self._file(pair, timeframe)
-      df = pd.read_pickle(path) if path.exists() else EMPTY
+      try:
+        df = pd.read_pickle(path) if path.exists() else EMPTY
+      except Exception as e:  # noqa: BLE001  half a file, or one another pandas wrote: fetched again
+        log.warning(f"{path.name} can't be read ({type(e).__name__}): fetching it again")
+        df = EMPTY
     last = int(df["date"].iloc[-1].timestamp() * 1000) if len(df) else None
     if last is not None and last >= newest:
       self.frames[(pair, timeframe)] = df
@@ -449,7 +457,7 @@ class Worker:
         last[(pair, signal)] = now
         row = {"ts": now, "pair": pair, "signal": signal, "price": price, "kind": kind, "push": signal in self.push}
         with self.signals_lock, open(path, "a") as f:  # locks arrive from the announcements thread
-          f.write(json.dumps(row) + "\n")
+          f.write(json.dumps(plain(row)) + "\n")
       return telegram(pair, signal, price, kind)
 
     alerts.alert = alert
@@ -581,8 +589,7 @@ class Worker:
       books[name] = stats
       self.book_alert(name, stats)
     self.last_books = books
-    clean = json.loads(json.dumps(books, default=float).replace("NaN", "null"))
-    write_json(self.folder / "book.json", {"time": time.time(), "books": clean})
+    write_json(self.folder / "book.json", {"time": time.time(), "books": books})
     fin = lambda stats, key: stats[key] if np.isfinite(stats.get(key, np.nan)) else None  # noqa: E731
     rows = [
       (
@@ -630,7 +637,8 @@ class Worker:
     state = read_state(state_file)
     today = time.strftime("%Y-%m-%d", time.gmtime(now))
     rec_post = time.gmtime(now).tm_hour >= self.recovery_hour and state.get("rec_day") != today
-    scan_due, rec_due = now - self.scan_t >= SCAN_EVERY, now - self.rec_t >= RECOVERY_EVERY or rec_post
+    # the day's post failed: again in 10 min, not at every tick
+    scan_due, rec_due = now - self.scan_t >= SCAN_EVERY, now - self.rec_t >= (600 if rec_post else RECOVERY_EVERY)
     if not self.scan_on or self.scan_busy or not (scan_due or rec_due) or not self.tickers:
       return  # no tickers before the first pass: the scan would see an empty market
     self.scan_busy = True
@@ -670,8 +678,7 @@ class Worker:
       f"{coin}|{lab}": str(seen_at) for (coin, lab), seen_at in seen.items() if now - seen_at <= pd.Timedelta(days=2)
     }
     state["primed"] = True
-    clean = json.loads(json.dumps(rows, default=float).replace("NaN", "null"))
-    write_json(self.folder / "scan.json", {"time": time.time(), "rows": clean})
+    write_json(self.folder / "scan.json", {"time": time.time(), "rows": rows})
     if first or not new:
       return
     with self.signals_lock, open(self.folder / "signals.jsonl", "a") as f:

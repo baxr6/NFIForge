@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import PanelCard from "@/components/layout/PanelCard.vue"
 import ConfirmStep from "@/components/trades/ConfirmStep.vue"
 import { usePairs } from "@/lib/state/pairs"
@@ -13,13 +13,14 @@ const adding = ref(false)
 const typed = ref("")
 const pending = ref<{ action: "add" | "remove"; pair: string } | null>(null)
 const sent = ref("")
+watch(() => bot.value?.name, () => { pending.value = null; adding.value = false; sent.value = "" })  // another bot: start over
 // a pattern (has regex characters) is sent as typed, a coin becomes the bot's pair name
 const entry = computed(() => (/[.*()|[\]^$+?]/.test(typed.value) ? typed.value.trim() : pairFor(typed.value)))
 
 async function send(confirm: string) {
-  const request = pending.value!
-  const result = await tradeAction(bot.value!.name, "blacklist", { ...request, confirm })
-  if (result.ok) {
+  const request = pending.value!, name = bot.value!.name
+  const result = await tradeAction(name, "blacklist", { ...request, confirm })
+  if (result.ok && name === bot.value?.name) {
     sent.value = `${request.pair} ${request.action === "add" ? "blacklisted" : "removed"}`
     pending.value = null
     adding.value = false
@@ -42,7 +43,7 @@ async function send(confirm: string) {
       <button class="px-3 py-1 rounded-md border border-brand-b/50 bg-brand-b/20 text-ink disabled:opacity-40" :disabled="!entry" @click="pending = { action: 'add', pair: entry }">next</button>
     </div>
     <ConfirmStep v-if="pending" class="mb-2" :live="isLive" :coin="pending.pair.includes('/') && !/[.*()|]/.test(pending.pair) ? base(pending.pair) : pending.pair"
-      :lines="[`${pending.action === 'add' ? 'blacklist' : 'remove from blacklist'} ${pending.pair}`]"
+      :lines="[`${pending.action === 'add' ? 'blacklist' : 'remove from blacklist'} ${pending.pair}`, `on ${bot?.name}`]"
       :warn="pending.action === 'add' ? 'No new entries on it. Open trades are still managed. Lasts until the bot restarts or reloads its config.' : 'Lasts until the bot restarts or reloads its config (then the config blacklist is back).'"
       :send="send" @cancel="pending = null" />
     <div class="flex flex-wrap gap-1.5 min-w-0">

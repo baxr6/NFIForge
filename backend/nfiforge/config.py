@@ -160,12 +160,17 @@ def load_config(path: str | Path) -> AppConfig:
     # a relative data_dir sits next to the config file, wherever nfiforge was started from
     config.data_dir = str((path.parent / config.data_dir).resolve())
     return config
-  except Exception as e:  # pydantic errors -> one readable line each
-    errors = getattr(e, "errors", None)
-    if callable(errors):
-      lines = [f"  - {'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in errors()]
-      raise ConfigError(f"{path} has problems:\n" + "\n".join(lines)) from e
-    raise ConfigError(f"{path}: {e}") from e
+  except Exception as e:
+    raise explained(path, e) from e
+
+
+def explained(path: Path, e: Exception) -> ConfigError:
+  # pydantic errors -> one readable line each
+  errors = getattr(e, "errors", None)
+  if callable(errors):
+    lines = [f"  - {'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in errors()]
+    return ConfigError(f"{path} has problems:\n" + "\n".join(lines))
+  return ConfigError(f"{path}: {e}")
 
 
 def encrypt_inline_passwords(path: str | Path) -> int:

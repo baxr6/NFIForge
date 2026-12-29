@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 import PanelCard from "@/components/layout/PanelCard.vue"
 import ConfirmStep from "@/components/trades/ConfirmStep.vue"
 import { age } from "@/lib/format"
@@ -18,16 +18,17 @@ const PRESETS: [string, number][] = [["30m", 30], ["1h", 60], ["4h", 240], ["24h
 // what is being confirmed: a new lock, or an unlock of lock id
 const pending = ref<{ kind: "lock"; pair: string } | { kind: "unlock"; id: number; pair: string } | null>(null)
 const sent = ref("")
+watch(() => bot.value?.name, () => { pending.value = null; adding.value = false; sent.value = "" })  // another bot: start over
 const pair = computed(() => pairFor(coin.value))
 const confirmWord = (pair: string) => (pair === "*" ? bot.value?.name ?? "" : base(pair))
 const sideText = (side: string) => (side === "*" ? "both sides" : `${side} only`)
 
 async function send(confirm: string) {
-  const request = pending.value!
+  const request = pending.value!, name = bot.value!.name
   const result = request.kind === "lock"
-    ? await tradeAction(bot.value!.name, "lock", { pair: request.pair, side: side.value, minutes: minutes.value, reason: reason.value, confirm })
-    : await tradeAction(bot.value!.name, "unlock", { lockid: request.id, confirm })
-  if (result.ok) {
+    ? await tradeAction(name, "lock", { pair: request.pair, side: side.value, minutes: minutes.value, reason: reason.value, confirm })
+    : await tradeAction(name, "unlock", { lockid: request.id, confirm })
+  if (result.ok && name === bot.value?.name) {
     sent.value = request.kind === "lock" ? `${request.pair === "*" ? "all pairs" : base(request.pair)} locked` : `${base(request.pair)} unlocked`
     pending.value = null
     adding.value = false
@@ -57,7 +58,7 @@ const input = "rounded-md bg-raised border border-line px-2 py-1 text-ink text-x
       <button class="px-3 py-1 rounded-md border border-brand-b/50 bg-brand-b/20 text-ink disabled:opacity-40" :disabled="!pair || !(minutes > 0)" @click="pending = { kind: 'lock', pair }">next</button>
     </div>
     <ConfirmStep v-if="pending" class="mb-2" :live="isLive" :coin="confirmWord(pending.pair)"
-      :lines="pending.kind === 'lock' ? [`lock ${pending.pair === '*' ? 'ALL pairs' : pending.pair} · ${sideText(side)} · ${minutes} min`, reason ? `reason: ${reason}` : 'reason: locked from NFIForge'] : [`unlock ${pending.pair}`]"
+      :lines="pending.kind === 'lock' ? [`lock ${pending.pair === '*' ? 'ALL pairs' : pending.pair} · ${sideText(side)} · ${minutes} min`, reason ? `reason: ${reason}` : 'reason: locked from NFIForge', `on ${bot?.name}`] : [`unlock ${pending.pair === '*' ? 'ALL pairs' : pending.pair}`, `on ${bot?.name}`]"
       :warn="pending.kind === 'lock' ? 'No new entries on it until the lock ends. Open trades are still managed.' : ''"
       :send="send" @cancel="pending = null" />
     <div v-for="lock in data?.locks ?? []" :key="lock.id ?? lock.pair + lock.side" class="text-sm py-1 border-b border-line last:border-0 flex items-start gap-2">

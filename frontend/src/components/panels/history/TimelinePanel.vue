@@ -25,12 +25,15 @@ const loops = ref<Pt[]>([])
 const notes = ref<Note[]>([])
 const loading = ref(false)
 
+const source = () => `${bot.value}|${hours.value}`
 async function load() {
   if (!bot.value) return
+  const asked = source()
   loading.value = true
   const encodedName = encodeURIComponent(bot.value)
   const get = (url: string) => fetch(url).then((response) => (response.ok ? response.json() : null)).catch(() => null)
   const [equityData, srv, noteData] = await Promise.all([get(`/api/bots/${encodedName}/equity?hours=${hours.value}`), get(`/api/server/history?hours=${hours.value}`), get("/api/notifications?limit=1000")])
+  if (asked !== source()) return  // another bot or range by now
   equity.value = (equityData ?? []).map((point: any) => [point.ts * 1000, +point.equity.toFixed(2)])
   cpu.value = (srv?.host ?? []).map((sample: any) => [sample.ts * 1000, sample.cpu])
   loops.value = (srv?.loops ?? []).filter((loop: any) => loop.bot === bot.value).map((loop: any) => [loop.ts * 1000, loop.loop_s])
@@ -93,7 +96,8 @@ const option = computed(() => {
         return params.length ? `${fmt(params[0].value[0])}<br/>${lines.join("<br/>")}` : ""
       } },
     axisPointer: { link: [{ xAxisIndex: "all" }] },
-    dataZoom: [{ type: "inside", xAxisIndex: rows.map((_, i) => i) }],
+    // lines run on past the edge of the zoomed part, and a finger moving over it still scrolls the page
+    dataZoom: [{ type: "inside", xAxisIndex: rows.map((_, i) => i), filterMode: "none", preventDefaultMouseMove: false }],
     grid, xAxis, yAxis,
     series: [
       { name: "events", type: "scatter", xAxisIndex: 0, yAxisIndex: 0, symbolSize: 8,
@@ -117,6 +121,6 @@ const option = computed(() => {
         <button v-for="[label, rangeHours] in RANGES" :key="label" class="px-2.5 py-1" :class="hours === rangeHours ? 'bg-raised text-ink' : 'text-dim hover:text-ink'" @click="hours = rangeHours">{{ label }}</button>
       </div>
     </template>
-    <EChart :option="option" height="fill" />
+    <EChart :key="hours" :option="option" height="fill" />
   </PanelCard>
 </template>

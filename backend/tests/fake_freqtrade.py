@@ -249,6 +249,7 @@ def make_fake(strategy: str = STRATEGY) -> FastAPI:
   # trade actions: every call kept in app.state.calls; trade 1 is open, trade 9 closed
   app.state.data = data
   app.state.calls = []
+  app.state.slow = 0  # seconds a force entry takes to answer
 
   def _trade(trade_id: int) -> dict:
     if trade_id == 1:
@@ -266,6 +267,7 @@ def make_fake(strategy: str = STRATEGY) -> FastAPI:
   async def forceenter(body: dict, authorization: str | None = Header(None)):
     _check_bearer(authorization)
     app.state.calls.append(("forceenter", body))
+    await asyncio.sleep(app.state.slow)
     if body["pair"] == "NOPE/USDT:USDT":
       return {"status": f"Error entering {body['side']} trade for pair {body['pair']}."}
     return {"trade_id": 2, "pair": body["pair"], "is_open": True}

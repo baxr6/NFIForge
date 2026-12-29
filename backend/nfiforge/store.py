@@ -68,6 +68,10 @@ class Store:
   NOTE_COLS = ("id", "ts", "bot", "kind", "level", "key", "title", "detail", "cleared")
 
   def _migrate(self, connection: sqlite3.Connection) -> None:
+    if connection.execute("PRAGMA user_version").fetchone()[0] >= len(self.MIGRATIONS):
+      return
+    # one transaction: a step is never kept without its count, and of two programs starting at once one does it
+    connection.execute("BEGIN IMMEDIATE")
     version = connection.execute("PRAGMA user_version").fetchone()[0]
     for i, sql in enumerate(self.MIGRATIONS[version:], start=version + 1):
       connection.execute(sql)
@@ -428,9 +432,9 @@ class Store:
   def end_session(self, sid_hash: str) -> None:
     self._query("DELETE FROM sessions WHERE id = ?", (sid_hash,), write=True)
 
-  def end_sessions(self, user_id: int) -> None:
+  def end_sessions(self, user_id: int, keep_push: str | None = None) -> None:
     self._query("DELETE FROM sessions WHERE user_id = ?", (user_id,), write=True)
-    self.drop_push_user(user_id)
+    self.drop_push_user(user_id, keep_push)
 
   # phone alert subscriptions (web push), one per device, kept for the user until they sign that device out
   def add_push(self, user_id: int, endpoint: str, p256dh: str, auth: str, agent: str) -> None:
@@ -454,8 +458,8 @@ class Store:
     else:
       self._query("DELETE FROM push WHERE endpoint = ? AND user_id = ?", (endpoint, user_id), write=True)
 
-  def drop_push_user(self, user_id: int) -> None:
-    self._query("DELETE FROM push WHERE user_id = ?", (user_id,), write=True)
+  def drop_push_user(self, user_id: int, keep: str | None = None) -> None:
+    self._query("DELETE FROM push WHERE user_id = ? AND endpoint IS NOT ?", (user_id, keep), write=True)
 
   def session_count(self, user_id: int) -> int:
     return self._query("SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires > ?", (user_id, time.time()))[0][0]

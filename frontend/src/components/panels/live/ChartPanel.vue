@@ -27,9 +27,10 @@ if (route.query.bot) botName.value = String(route.query.bot)  // a link to a cha
 const bot = computed(() => live.bots[botName.value ?? ""] ?? live.bots[botNames.value[0]])
 const botTf = computed(() => bot.value?.config?.timeframe ?? "5m")
 const openTrades = computed(() => (bot.value?.status ?? []) as Trade[])
-// entry on the shown pair: an add when the bot already holds it
+// entry on the shown pair: an add when the bot already holds it (as it was at the click, the list moves on)
 const { canTrade } = useTradeAccess(computed(() => bot.value?.name))
 const entering = ref(false)
+const addTo = ref<Trade | null>(null)
 const entrySent = ref("")
 const pairTrade = computed(() => openTrades.value.find((trade) => trade.pair === pair.value) ?? null)
 const pairs = computed(() => {
@@ -53,6 +54,7 @@ type Ind = { name: string; color: string; place: "auto" | "price" | "pane"; grou
 const PALETTE = ["#3ea1ff", "#f0a83c", "#8b5cf6", "#3ddc84", "#f0566a", "#22d3ee", "#e879f9", "#a3e635"]
 const inds = ref<Ind[]>([])
 const columns = ref<string[]>([])
+let columnsAsked = 0
 const signals = ref(false)
 // strategies name colours ("LightGreen"); the colour picker needs hex
 function hex(color: string | undefined, index: number): string {
@@ -63,28 +65,41 @@ function hex(color: string | undefined, index: number): string {
   return ctx.fillStyle.startsWith("#") ? ctx.fillStyle : PALETTE[index % PALETTE.length]
 }
 const storeKey = computed(() => `nfiforge.chart.${bot.value?.name}`)
+// as loaded: only a change made here is saved, else a failed request would be kept as "no indicators"
+let loaded = ""
+const chosen = () => JSON.stringify({ inds: inds.value, signals: signals.value })
+function show(list: Ind[], marks: boolean) { inds.value = list; signals.value = marks; loaded = chosen() }
 
 async function loadIndicators() {
   if (!bot.value) return
-  const encodedName = encodeURIComponent(bot.value.name)
+  const name = bot.value.name
+  show([], false)
   try {
     const saved = localStorage.getItem(storeKey.value)
-    if (saved) { const stored = JSON.parse(saved); inds.value = stored.inds ?? []; signals.value = !!stored.signals; return }
+    if (saved) { const stored = JSON.parse(saved); return show(stored.inds ?? [], !!stored.signals) }
   } catch { /* storage blocked: fall back to the strategy's plot_config */ }
-  const plotConfig: Record<string, any> = await fetch(`/api/bots/${encodedName}/plot_config`).then((response) => (response.ok ? response.json() : {})).catch(() => ({}))
+  const plotConfig: Record<string, any> = await fetch(`/api/bots/${encodeURIComponent(name)}/plot_config`).then((response) => (response.ok ? response.json() : {})).catch(() => ({}))
+  if (name !== bot.value?.name || chosen() !== loaded) return  // another bot now, or changed here meanwhile
   const out: Ind[] = []
   for (const [name, spec] of Object.entries<any>(plotConfig.main_plot ?? {})) out.push({ name, color: hex(spec?.color, out.length), place: "price" })
   for (const [group, cols] of Object.entries<any>(plotConfig.subplots ?? {}))
     for (const [name, spec] of Object.entries<any>(cols ?? {})) out.push({ name, color: hex(spec?.color, out.length), place: "pane", group })
-  inds.value = out
+  show(out, false)
 }
 watch(() => bot.value?.name, loadIndicators, { immediate: true })
-watch([inds, signals], () => { try { localStorage.setItem(storeKey.value, JSON.stringify({ inds: inds.value, signals: signals.value })) } catch { /* not saved */ } }, { deep: true })
+watch([inds, signals], () => {
+  if (chosen() === loaded) return
+  loaded = ""  // changed once: every step from here on is saved
+  try { localStorage.setItem(storeKey.value, chosen()) } catch { /* not saved */ }
+}, { deep: true })
 
 async function loadColumns() {
   if (!bot.value || !pair.value) return
-  const response = await fetch(`/api/bots/${encodeURIComponent(bot.value.name)}/frame/columns?pair=${encodeURIComponent(pair.value)}`).catch(() => null)
-  columns.value = response?.ok ? await response.json() : []
+  const url = `/api/bots/${encodeURIComponent(bot.value.name)}/frame/columns?pair=${encodeURIComponent(pair.value)}`
+  const ticket = ++columnsAsked
+  const response = await fetch(url).catch(() => null)
+  const names = response?.ok ? await response.json() : []
+  if (ticket === columnsAsked) columns.value = names
 }
 watch([() => bot.value?.name, pair], loadColumns, { immediate: true })
 
@@ -218,12 +233,12 @@ const dim = css("--text-dim")
       <span v-if="loading" class="text-xs text-faint">loading…</span>
       <span v-if="error" class="text-xs text-down">{{ error }}</span>
       <span v-if="entrySent" class="text-xs text-up">✓ {{ entrySent }}</span>
-      <button v-if="canTrade && pair" class="ml-auto text-xs px-3 py-1 rounded-md border border-line text-dim hover:text-ink" @click="entering = true; entrySent = ''">{{ pairTrade ? "+ add" : "+ entry" }}</button>
+      <button v-if="canTrade && pair" class="ml-auto text-xs px-3 py-1 rounded-md border border-line text-dim hover:text-ink" @click="addTo = pairTrade; entering = true; entrySent = ''">{{ pairTrade ? "+ add" : "+ entry" }}</button>
       <button class="text-xs px-3 py-1 rounded-md border border-line text-dim hover:text-ink" :class="canTrade && pair ? '' : 'ml-auto'" @click="load">↻</button>
     </div>
     <Drawer v-if="entering" @close="entering = false">
-      <div v-if="pairTrade" class="text-lg font-semibold mb-3">Add to {{ pair }} #{{ pairTrade.trade_id }}</div>
-      <EntryForm :bot="bot?.name" :pair="pair" :trade="pairTrade" @done="(message) => { entering = false; entrySent = message }" @cancel="entering = false" />
+      <div v-if="addTo" class="text-lg font-semibold mb-3">Add to {{ addTo.pair }} #{{ addTo.trade_id }}</div>
+      <EntryForm :bot="bot?.name" :pair="pair" :trade="addTo" @done="(message) => { entering = false; entrySent = message }" @cancel="entering = false" />
     </Drawer>
 
     <div v-if="timeframe === 'bot'" class="panel p-3 flex flex-wrap gap-2 items-center text-xs">

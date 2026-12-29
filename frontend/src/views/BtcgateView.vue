@@ -44,7 +44,8 @@ function pick(name: typeof tab.value) { tab.value = name; load() }
 
 const worker = computed(() => status.value?.worker)
 const now = ref(Date.now() / 1000)
-window.setInterval(() => (now.value = Date.now() / 1000), 10_000)
+const tick = window.setInterval(() => (now.value = Date.now() / 1000), 10_000)
+onBeforeUnmount(() => clearInterval(tick))
 const health = computed(() => {
   const current = status.value
   if (!current) return { text: "loading…", tone: "text-dim" }

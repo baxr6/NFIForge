@@ -3,6 +3,31 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+Fixes from a full read of the code.
+
+- Trade actions: an add goes to the trade its form was opened from. Before, when that trade closed while the form was open, the same **send** opened a new trade on the pair instead. A new trade on a pair the bot already holds is refused, since Freqtrade would turn it into an add.
+- Trade actions: when the bot gives no answer in time, NFIForge says the action may have gone through and keeps **send** off. Before, it said the action failed, so sending it again could order twice. It also waits longer for the answer (45 s), because Freqtrade first finishes its current loop.
+- Trade actions: switching to another bot on the Pairs page drops a lock or blacklist change waiting to be confirmed. Before, the change moved along to the other bot, without its name on screen. Every confirm step now names the bot, and the trade's number where there is one.
+- Trade actions: when a trade closes while its details are open, they show the closed trade instead of the buttons for the open one.
+- Pages opened a second time follow along again. Before, switching bots on Pairs or the time range on Server loaded nothing, and **Open alerts** on Notifications stayed as it was at the first visit, so it could say nothing was open while alerts were.
+- Trade History and Analytics show new closes without a reload, and the date filter uses the time zone set in Settings instead of always UTC.
+- Live numbers: a connection that died without a word (a phone waking up, another network) is noticed within about a minute and made again. Before, old numbers could stay on screen under "backend live". A tab signed out from another device shows the sign-in page.
+- After an update, tabs that were already open load the new version by themselves. Before, their menu stopped working for pages not opened yet.
+- Switching bot, pair or time range quickly no longer shows the last one's data under the new name (charts, prices in the trade forms, logs, equity, radar, timeline, order flow).
+- Settings: a change made while another one was being saved is no longer lost, one that couldn't be saved because NFIForge was away is saved once it is back, and a tab that slept no longer undoes changes made on another device.
+- Charts: one failed request for the strategy's indicators was kept as "no indicators" until a reset. The Timeline can be zoomed, as the help says.
+- Notifications: older pages follow the newest ones without missing rows. Pairs lists every lock that holds a pair, including the ones on all pairs. Order flow times follow the time zone setting.
+- Alerts: RAM, disk and drawdown alerts close after 5 minutes back within the level instead of at once, so a value around the level doesn't raise the same alert again and again. A stopped bot no longer counts as stuck too.
+- Phone alerts: a device signed out from another one gets its alerts back when it signs in again. Before, the switch said on and nothing came. Changing your own password keeps this device's alerts, and one device with a broken registration no longer holds up the others.
+- Log: one warning per outage of a bot instead of several a second, and no line for every request to a bot (about 650,000 a day with four bots). `--log-level debug` brings those back.
+- A bot that is down gives a readable message instead of HTTP 500, coins listed after the start are found, and a full disk no longer stops equity, server history or the radar until a restart.
+- Starting up: a settings value this version doesn't know gets its default, and an unreadable `settings.json` is kept as `settings.json.damaged`. Before, NFIForge didn't start. Problems in `bots.json` are explained.
+- `install.sh`: works with a `config.yaml` without a `port:` line, with quotes in a bot's name, and with a username that is only digits. `nfiforge service install` handles spaces in paths and restarts a running service on the new config.
+- Security: Starlette 1.3.1 or newer is required, older ones have known holes. Sign-in guesses sent at the same moment all count towards the limit, and changes that crash are in the audit log too.
+- Order flow and BTCGate: Binance history no longer stops at the first quiet hour, missing book files are asked for again later, a damaged candle file is fetched again, and settings saved before the worker's first start keep the short coin list.
+
 ## 1.7.1 (2026-12-27)
 
 - Trade actions: a grind buy whose tag has extra text after the level, such as `grind_1_entry g28`, now counts as an open grind. Before, it was missing from **or one grind** and the Grind buys table, and the partial-exit warning didn't show.

@@ -31,25 +31,29 @@ const clipped = ref(false)
 const loading = ref(false)
 const error = ref("")
 
+// closed while it is shown: once more, up to the exit
+const source = () => `${props.bot}|${inspected.value.trade_id}|${pick.value}|${inspected.value.is_open}`
 async function load() {
+  const asked = source()
   loading.value = true
   error.value = ""
   const query = new URLSearchParams({ pair: inspected.value.pair, start: String(openTs(inspected.value)), end: String(closeTs(inspected.value)) })
   if (pick.value !== "auto") query.set("timeframe", pick.value)
   try {
     const response = await fetch(`/api/bots/${encodeURIComponent(props.bot)}/candles?${query}`)
-    if (!response.ok) { error.value = (await response.json().catch(() => ({}))).detail ?? `candles failed (${response.status})`; return }
-    const body = await response.json()
+    const body = await response.json().catch(() => ({}))
+    if (asked !== source()) return  // another trade or timeframe by now
+    if (!response.ok) { error.value = body.detail ?? `candles failed (${response.status})`; return }
     timeframe.value = body.timeframe
     clipped.value = !!body.clipped
     candles.value = body.candles.map((candle: number[]) => ({ time: Math.floor(candle[0] / 1000), open: candle[1], high: candle[2], low: candle[3], close: candle[4], volume: candle[5] ?? 0 }))
   } catch {
-    error.value = "backend not reachable"
+    if (asked === source()) error.value = "backend not reachable"
   } finally {
-    loading.value = false
+    if (asked === source()) loading.value = false
   }
 }
-watch(() => `${props.bot}|${inspected.value.trade_id}|${pick.value}`, load, { immediate: true })
+watch(source, load, { immediate: true })
 
 const chartOverlay = computed(() => overlay(inspected.value, SEC[timeframe.value] ?? 300))
 const excursionStats = computed(() => excursion(inspected.value, candles.value))

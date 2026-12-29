@@ -163,6 +163,12 @@ def _systemctl(*args: str) -> bool:
   return subprocess.run(["systemctl", "--user", *args], check=False).returncode == 0
 
 
+def _quoted(path: str | Path) -> str:
+  # one word in a unit file, whatever the folder is called
+  text = str(path).replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
+  return f'"{text}"'
+
+
 def service(action: str, config_path: str) -> None:
   if not shutil.which("systemctl"):
     sys.exit("no systemd here; run nfiforge from your own process manager instead")
@@ -179,12 +185,15 @@ def service(action: str, config_path: str) -> None:
   load_config(path)  # refuse to install a service that can't start
   UNIT.parent.mkdir(parents=True, exist_ok=True)
   # the venv's own python: keeps working after pipx upgrades, whatever is on PATH
+  python = _quoted(sys.executable).replace("$$", "$")  # systemd fills in no variables in the program's own path
   UNIT.write_text(
     "[Unit]\nDescription=NFIForge dashboard for freqtrade bots\nAfter=network-online.target\n\n"
-    f"[Service]\nExecStart={sys.executable} -m nfiforge --config {path}\nRestart=on-failure\nRestartSec=5\n\n"
+    f"[Service]\nExecStart={python} -m nfiforge --config {_quoted(path)}\n"
+    "Restart=on-failure\nRestartSec=5\n\n"
     "[Install]\nWantedBy=default.target\n"
   )
-  if not (_systemctl("daemon-reload") and _systemctl("enable", "--now", "nfiforge")):
+  # restart, not `enable --now`: that leaves a running one on its old config
+  if not (_systemctl("daemon-reload") and _systemctl("enable", "nfiforge") and _systemctl("restart", "nfiforge")):
     sys.exit("systemd didn't start it; see: journalctl --user -u nfiforge")
   config = load_config(path)
   print(f"✓ running: http://127.0.0.1:{config.port}   logs: journalctl --user -u nfiforge -f")

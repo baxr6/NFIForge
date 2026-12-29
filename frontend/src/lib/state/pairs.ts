@@ -28,18 +28,22 @@ const state = once(() => {
 
   async function load() {
     if (!bot.value) return
-    const encodedName = encodeURIComponent(bot.value.name)
-    const [pairsResponse, logsResponse] = await Promise.all([fetch(`/api/bots/${encodedName}/pairs`).catch(() => null), fetch(`/api/bots/${encodedName}/logs?limit=1`).catch(() => null)])
-    if (pairsResponse?.ok) data.value = await pairsResponse.json()
-    if (logsResponse?.ok) logWarning.value = (await logsResponse.json()).warning ?? ""
+    const name = bot.value.name, encodedName = encodeURIComponent(name)
+    const get = (path: string) => fetch(`/api/bots/${encodedName}/${path}`).then((response) => (response.ok ? response.json() : null)).catch(() => null)
+    const [lists, logs] = await Promise.all([get("pairs"), get("logs?limit=1")])
+    if (name !== bot.value?.name) return  // another bot by now
+    if (lists) data.value = lists
+    if (logs) logWarning.value = logs.warning ?? ""
   }
-  watch(() => bot.value?.name, load, { immediate: true })
+  // the last bot's lists go at once: its lock ids mean other locks on this bot
+  watch(() => bot.value?.name, () => { data.value = null; logWarning.value = ""; load() })
 
   // ===========================================================================
   // WHAT WE KNOW PER PAIR
   // ===========================================================================
   const open = computed(() => new Map(((bot.value?.status ?? []) as Trade[]).map((trade) => [trade.pair, trade])))
-  const locks = computed(() => new Map((data.value?.locks ?? []).map((lock) => [lock.pair, lock])))
+  // a pair can hold several locks (one per side), and a "*" lock holds every pair
+  const locksOn = (pair: string) => (data.value?.locks ?? []).filter((lock) => lock.pair === pair || lock.pair === "*")
   const filtered = computed(() => new Map((data.value?.filtered ?? []).map((record) => [record.pair, record])))
   const patterns = computed(() => (data.value?.blacklist ?? []).map((pattern) => { try { return { p: pattern, re: new RegExp(`^${pattern}$`) } } catch { return { p: pattern, re: null } } }))
   const blockedBy = (pair: string) => patterns.value.find((entry) => entry.re?.test(pair))?.p ?? (data.value?.blacklist_expanded.includes(pair) ? "(expanded list)" : null)
@@ -61,8 +65,7 @@ const state = once(() => {
     if (trade) out.push({ tone: "up", text: `in a ${trade.is_short ? "short" : "long"} trade ${signed((trade.profit_ratio ?? 0) * 100, 1)}%` })
     const inWl = data.value?.whitelist.includes(pair)
     if (inWl) out.push({ tone: "ink", text: "on the whitelist" })
-    const lock = locks.value.get(pair)
-    if (lock) out.push({ tone: "warn", text: `locked ${lock.side !== "*" ? `(${lock.side}) ` : ""}for ${age(Date.now() / 1000, lock.lock_end_timestamp / 1000)}: ${lock.reason || "no reason given"}` })
+    for (const lock of locksOn(pair)) out.push({ tone: "warn", text: `${lock.pair === "*" && pair !== "*" ? "all pairs " : ""}locked ${lock.side !== "*" ? `(${lock.side}) ` : ""}for ${age(Date.now() / 1000, lock.lock_end_timestamp / 1000)}: ${lock.reason || "no reason given"}` })
     const pattern = blockedBy(pair)
     if (pattern) out.push({ tone: "down", text: `blacklisted by ${pattern}` })
     const record = filtered.value.get(pair)
@@ -77,7 +80,7 @@ const state = once(() => {
   const q = ref("")
   const known = computed(() => {
     const lists = data.value
-    return [...new Set([...(lists?.whitelist ?? []), ...(lists?.blacklist_expanded ?? []), ...filtered.value.keys(), ...past.value.keys(), ...open.value.keys(), ...locks.value.keys()])]
+    return [...new Set([...(lists?.whitelist ?? []), ...(lists?.blacklist_expanded ?? []), ...filtered.value.keys(), ...past.value.keys(), ...open.value.keys(), ...(lists?.locks ?? []).map((lock) => lock.pair)])]
   })
   // a typed coin as the bot's pair name ("sol" -> SOL/USDT:USDT on futures); a full pair or "*" stays as typed
   const pairFor = (typed: string) => {
@@ -96,13 +99,13 @@ const state = once(() => {
   // ===========================================================================
   // WHITELIST TABLE
   // ===========================================================================
-  const wl = computed(() => (data.value?.whitelist ?? []).map((pair) => ({ pair, open: open.value.get(pair), lock: locks.value.get(pair), past: past.value.get(pair) }))
+  const wl = computed(() => (data.value?.whitelist ?? []).map((pair) => ({ pair, open: open.value.get(pair), lock: locksOn(pair)[0], past: past.value.get(pair) }))
     .sort((a, b) => Number(!!b.open) - Number(!!a.open) || Number(!!b.lock) - Number(!!a.lock) || (b.past?.n ?? 0) - (a.past?.n ?? 0) || a.pair.localeCompare(b.pair)))
   const base = (pair: string) => pair.split("/")[0]
   const when = (ts: number) => new Date(ts * 1000).toLocaleString("en-GB", { timeZone: utc.value ? "UTC" : undefined, hour12: false, dateStyle: "short", timeStyle: "short" })
   const blCount = (pattern: string) => { try { const regex = new RegExp(`^${pattern}$`); return (data.value?.blacklist_expanded ?? []).filter((pair) => regex.test(pair)).length } catch { return 0 } }
   const TONES: Record<string, string> = { up: "text-up", ink: "text-ink", warn: "text-warn", down: "text-down", dim: "text-dim", faint: "text-faint" }
-  return { live, settings, utc, history, botNames, botName, bot, data, logWarning, load, open, locks, filtered, patterns, blockedBy, past, statusOf, q, known, found, pairFor, wl, base, when, blCount, TONES }
+  return { live, settings, utc, history, botNames, botName, bot, data, logWarning, load, open, filtered, patterns, blockedBy, past, statusOf, q, known, found, pairFor, wl, base, when, blCount, TONES }
 })
 
 const poll = once(() => sharedPoll(() => state().load(), 30000))

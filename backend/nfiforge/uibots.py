@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from nfiforge import vault
-from nfiforge.config import BotConfig
+from nfiforge.config import BotConfig, explained
 
 
 class UiBots:
@@ -19,8 +19,11 @@ class UiBots:
   def load(self) -> list[BotConfig]:
     if not self.path.exists():
       return []
-    raw = json.loads(self.path.read_text())
-    bots = [BotConfig.model_validate(bot) for bot in raw]
+    try:
+      raw = json.loads(self.path.read_text())
+      bots = [BotConfig.model_validate(bot) for bot in raw]
+    except ValueError as e:  # its key file gone or another install's, or a damaged file
+      raise explained(self.path, e) from e
     # a file from before encryption: rewrite it encrypted once
     if any(not vault.encrypted(bot.get("password")) for bot in raw) and vault.can_encrypt():
       self.save(bots)

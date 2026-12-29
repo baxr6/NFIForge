@@ -30,20 +30,24 @@ function usePairPoll<T>(what: "book" | "tape") {
   const bot = computed(() => live.bots[picked.value ?? ""] ?? Object.values(live.bots)[0])
   const data = ref<T | null>(null)
   const error = ref("")
-  let timer = 0, busy = false
+  const source = () => `${bot.value?.name}|${pair.value}`
+  let timer = 0, asking = ""
   async function load() {
-    if (!bot.value || !pair.value || busy) return
-    busy = true
+    const asked = source()
+    if (!bot.value || !pair.value || asked === asking) return
+    asking = asked
     try {
       const query = new URLSearchParams({ bot: bot.value.name, pair: pair.value })
       const response = await fetch(`/api/orderflow/${what}?${query}`)
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail ?? response.statusText)
-      data.value = await response.json()
+      const body = await response.json()
+      if (asked !== source()) return  // another pair by now
+      data.value = body
       error.value = ""
     } catch (e) {
-      error.value = String((e as Error).message ?? e)
+      if (asked === source()) error.value = String((e as Error).message ?? e)
     } finally {
-      busy = false
+      if (asked === asking) asking = ""
     }
   }
   watch([() => bot.value?.name, pair], () => { data.value = null; load() })

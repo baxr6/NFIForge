@@ -54,6 +54,15 @@ def allowed(endpoint: str) -> bool:
   )
 
 
+def valid_keys(p256dh: str, auth: str) -> bool:
+  # a real public key and a 16 byte secret; anything else could never be sent to
+  try:
+    ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), unb64(p256dh))
+    return len(unb64(auth)) == 16
+  except ValueError:
+    return False
+
+
 def encrypt(
   payload: bytes,
   ua_public: bytes,
@@ -127,7 +136,7 @@ class Push:
               "Authorization": f"vapid t={self._jwt(subscription['endpoint'])}, k={self.public}",
             },
           )
-        except httpx.HTTPError as e:
+        except (httpx.HTTPError, ValueError) as e:  # ValueError: broken keys. the other phones still get theirs
           log.warning("push to %s failed: %s", urlsplit(subscription["endpoint"]).hostname, type(e).__name__)
           continue
         if response.status_code in (404, 410):
