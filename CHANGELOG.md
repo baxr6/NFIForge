@@ -3,7 +3,7 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
-## Unreleased
+## 1.7.2 (2026-12-29)
 
 Fixes from a full read of the code.
 
