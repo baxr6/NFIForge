@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { short } from "@/lib/orderflow"
 import { useTape } from "@/lib/orderflowBook"
 import { look, pair } from "@/lib/orderflowState"
+import { useSettings } from "@/stores/settings"
 
 // time & sales of the Order Flow pair: newest trade on top, green bought / red sold, big trades (the pair's big-trade
 // size) bold. trades of one moment and side can be shown as one line (one order filling many resting orders)
@@ -33,7 +34,8 @@ const tape = computed(() => {
   const decimals = current.step ? Math.max(0, Math.ceil(-Math.log10(current.step) - 1e-9)) : 6
   return { out, decimals, big: current.big_usd ?? Infinity }
 })
-const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour12: false })
+const settings = useSettings()
+const time = (ms: number) => new Date(ms).toLocaleTimeString("en-GB", { timeZone: settings.s?.timezone === "local" ? undefined : "UTC", hour12: false })
 const sel = "rounded-md bg-raised border border-line px-1.5 py-0.5 text-ink text-xs"
 </script>
 

@@ -71,8 +71,14 @@ const funding = computed(() => rows.value.reduce((sum, trade) => sum + (trade.fu
 const picked = ref<Row | null>(null)
 const fiat = useFiat(() => "USDT")
 const sheets = () => [openSheet(sorted.value, fiat.rate.value), ordersSheet(sorted.value)]
-// keep the open drawer on live data
-const pickedLive = computed(() => (picked.value ? rows.value.find((row) => row._bot === picked.value!._bot && row.trade_id === picked.value!.trade_id) ?? picked.value : null))
+// keep the open drawer on live data; closed meanwhile, it shows the closed trade
+const pickedLive = computed<Row | null>(() => {
+  const row = picked.value, bot = live.bots[row?._bot ?? ""]
+  if (!row || !bot?.status) return row  // the bot's trades aren't known (yet)
+  const same = (trade: Record<string, any>) => trade.trade_id === row.trade_id
+  if ((bot.status as Trade[]).some(same)) return rows.value.find((other) => other._bot === row._bot && same(other)) ?? row
+  return { ...row, ...((bot.trades?.trades ?? []) as Trade[]).find((trade) => same(trade) && !trade.is_open), is_open: false }
+})
 </script>
 
 <template>

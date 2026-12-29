@@ -21,10 +21,14 @@ type View = { enabled: boolean; timeframe: string; seconds: number; swept: numbe
 const view = ref<View | null>(null)
 const error = ref("")
 
+const source = () => `${bot.value}|${win.value}`
 async function load() {
   if (!bot.value) return
+  const asked = source()
   const response = await fetch(`/api/bots/${encodeURIComponent(bot.value)}/radar?hours=${win.value / 3600}`).catch(() => null)
-  if (response?.ok) { view.value = await response.json(); error.value = "" } else error.value = response ? `radar failed (${response.status})` : "backend not reachable"
+  const body = response?.ok ? await response.json() : null
+  if (asked !== source()) return  // another bot or window by now
+  if (body) { view.value = body; error.value = "" } else error.value = response ? `radar failed (${response.status})` : "backend not reachable"
 }
 
 const GUARD_LABEL: Record<string, string> = {
@@ -39,6 +43,7 @@ const guardsOff = (mask: number, side = "") => (view.value?.guards ?? [])
 
 const WINDOWS: [string, number][] = [["1h", 3600], ["4h", 14400], ["12h", 43200], ["24h", 86400], ["3d", 259200], ["7d", 604800]]
 const win = ref(14400)
+watch(bot, () => (view.value = null))
 watch([bot, win], load, { immediate: true })
 const timer = setInterval(load, 30000)
 onBeforeUnmount(() => clearInterval(timer))

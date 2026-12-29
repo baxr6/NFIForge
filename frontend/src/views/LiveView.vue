@@ -28,9 +28,10 @@ const props = defineProps<{ preview?: Snapshot }>()
 const page = ref(props.preview)
 watch(() => props.preview, value => { page.value = value })
 const error = ref("")
-const override = ref(props.preview ? "" : localStorage.getItem("live-theme") || "")
+const saved = () => { try { return localStorage.getItem("live-theme") || "" } catch { return "" } }  // storage blocked
+const override = ref(props.preview ? "" : saved())
 const theme = computed({ get: () => override.value || page.value?.theme || "system", set: value => { override.value = value } })
-watch(override, value => { if (!props.preview) localStorage.setItem("live-theme", value) })
+watch(override, value => { try { if (!props.preview) localStorage.setItem("live-theme", value) } catch { /* not saved */ } })
 const selected = ref("")
 const bot = computed(() => page.value?.bots.find(b => b.name === selected.value) ?? page.value?.bots[0])
 

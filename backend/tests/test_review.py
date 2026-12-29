@@ -164,6 +164,7 @@ async def test_custom_data_404_without_trades_keeps_asking(monkeypatch):
   from nfiforge.connectors import freqtrade
 
   connector = _connector("http://127.0.0.1:1")
+  connector.state["is_nfi"] = True
   path = "/trades/open/custom-data"
   data = [{"trade_id": 1, "custom_data": []}]
   answers = iter(["No open trades found.", data, "No custom-data found for any open trades.", "Not Found"])

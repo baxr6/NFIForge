@@ -660,13 +660,14 @@ async def test_trade_actions(fake, tmp_path):
     # grind add on the open trade keeps its tag
     response = await client.post(
       "/api/trade/Fake/enter",
-      json={"pair": "APE/USDT:USDT", "side": "long", "entry_tag": "grind_2_entry", "stakeamount": 20},
+      json={"pair": "APE/USDT:USDT", "side": "long", "entry_tag": "grind_2_entry", "stakeamount": 20, "tradeid": 1},
     )
     assert response.status_code == 200 and fake_bot.state.calls[-1][1]["entry_tag"] == "grind_2_entry"
     # an add without a stake would get a whole trade's stake: refused
     await _wait(lambda: app.state.bots["Fake"].state["status"], timeout=5)
     response = await client.post(
-      "/api/trade/Fake/enter", json={"pair": "APE/USDT:USDT", "side": "long", "entry_tag": "grind_1_entry"}
+      "/api/trade/Fake/enter",
+      json={"pair": "APE/USDT:USDT", "side": "long", "entry_tag": "grind_1_entry", "tradeid": 1},
     )
     assert response.status_code == 422 and "give a stake" in response.json()["detail"]
     # bad input never reaches the bot

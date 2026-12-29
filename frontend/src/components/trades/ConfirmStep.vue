@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { computed, ref } from "vue"
+import type { Answer } from "@/lib/tradeActions"
 
-// last step of every trade action: what will be sent, the coin typed back on a live bot, one send, the bot's answer
-const props = defineProps<{ lines: string[]; live: boolean; coin: string; warn?: string; send: (confirm: string) => Promise<{ ok: boolean; error: string }> }>()
+// last step of every trade action: what will be sent, the coin typed back on a live bot, one send, the bot's answer.
+// without an answer it may have gone through: sending again takes going back first
+const props = defineProps<{ lines: string[]; live: boolean; coin: string; warn?: string; send: (confirm: string) => Promise<Answer> }>()
 const emit = defineEmits<{ done: []; cancel: [] }>()
 const typed = ref("")
 const busy = ref(false)
 const error = ref("")
-const ready = computed(() => !props.live || typed.value.trim().toUpperCase() === props.coin.toUpperCase())
+const unsure = ref(false)
+const ready = computed(() => !unsure.value && (!props.live || typed.value.trim().toUpperCase() === props.coin.toUpperCase()))
 
 async function go() {
   busy.value = true
   error.value = ""
   const result = await props.send(typed.value)
   busy.value = false
+  unsure.value = !!result.unsure
   if (result.ok) emit("done")
   else error.value = result.error
 }

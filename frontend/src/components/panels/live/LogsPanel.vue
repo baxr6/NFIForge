@@ -39,13 +39,19 @@ function kindOf(logger: string, level: string, msg: string): Kind {
   return "system"
 }
 
+const source = () => `${bot.value?.name}|${minLevel.value}`
+let asking = ""  // one request at a time per bot and level: the first one can be big
 async function poll(full = false) {
-  if (!bot.value) return
+  const asked = source()
+  if (!bot.value || asked === asking) return
+  asking = asked
   full ||= !lines.value.length  // nothing yet: ask for everything the backend kept
   const debug = minLevel.value === "DEBUG"
   const response = await fetch(`/api/bots/${encodeURIComponent(bot.value.name)}/logs?limit=${full ? MAX : 1000}&debug=${debug}`).catch(() => null)
-  if (!response?.ok) { error.value = response ? (await response.json().catch(() => ({}))).detail ?? response.statusText : "backend unreachable"; return }
-  const body = await response.json()
+  const body = await response?.json().catch(() => null)
+  if (asked === asking) asking = ""
+  if (asked !== source()) return  // another bot or level by now
+  if (!response?.ok || !body) { error.value = response ? body?.detail ?? response.statusText : "backend unreachable"; return }
   warning.value = body.warning ?? ""
   error.value = ""
   const fresh: Log[] = []
@@ -61,7 +67,7 @@ async function poll(full = false) {
   lines.value = all.slice(-MAX)
   if (seen.size > MAX * 3) { seen.clear(); for (const line of lines.value) seen.add(`${line.ts}|${line.logger}|${line.msg}`) }
 }
-function reset() { lines.value = []; seen.clear(); poll(true) }
+function reset() { lines.value = []; seen.clear(); error.value = warning.value = ""; poll(true) }
 watch([() => bot.value?.name, minLevel], reset, { immediate: true })
 let timer = 0
 onMounted(() => (timer = window.setInterval(() => follow.value && poll(), 3000)))

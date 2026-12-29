@@ -54,7 +54,7 @@ function option(axis: "mae" | "mfe") {
     grid: { left: 46, right: 12, top: 26, bottom: 36 },
     xAxis: { type: "value", name: axis === "mae" ? `worst move against (${unit})` : `best move in favour (${unit})`, nameLocation: "middle", nameGap: 24, nameTextStyle: { color: css("--text-dim"), fontSize: 11 }, ...theme.valueAxis },
     yAxis: { type: "value", name: `result (${unit})`, nameTextStyle: { color: css("--text-dim"), fontSize: 11 }, ...theme.valueAxis },
-    series: [{ type: "scatter", symbolSize: 6, data: pts.value.map(dot), markLine: { silent: true, symbol: "none", lineStyle: { color: css("--line-bright"), type: "dashed" }, data: [{ yAxis: 0 }] } }],
+    series: [{ type: "scatter", symbolSize: 6, data: pts.value.map(dot), markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: css("--line-bright"), type: "dashed" }, data: [{ yAxis: 0 }] } }],
   }
 }
 const maeOption = computed(() => option("mae"))

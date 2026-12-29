@@ -25,9 +25,9 @@ function startAdd() { form.value = blank(); editing.value = null; msg.value = nu
 function startEdit(bot: Row) { form.value = { name: bot.name, url: bot.url, username: bot.username, password: "", trading: bot.trading, radar: bot.radar, container: bot.container ?? "", starting_balance: bot.starting_balance ?? "" }; editing.value = bot.name; msg.value = null; open.value = true }
 
 async function call(method: string, path: string, body?: object) {
-  const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })
-  const result = await response.json().catch(() => ({}))
-  return { ok: response.ok, d: result }
+  const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }).catch(() => null)
+  const result = response ? await response.json().catch(() => ({})) : { detail: "NFIForge isn't reachable" }
+  return { ok: !!response?.ok, d: result }
 }
 async function test() {
   busy.value = true
@@ -48,7 +48,8 @@ async function save() {
 }
 async function remove(name: string) {
   if (!confirm(`Remove ${name} from NFIForge? The bot itself keeps running.`)) return
-  await call("DELETE", `/api/manage/bots/${encodeURIComponent(name)}`)
+  const { ok, d: result } = await call("DELETE", `/api/manage/bots/${encodeURIComponent(name)}`)
+  resetMsg.value = ok ? null : `${name} not removed: ${result.detail ?? "failed"}`
   load()
 }
 // reset what NFIForge kept for a bot (one started on a fresh database); the bot itself is not touched

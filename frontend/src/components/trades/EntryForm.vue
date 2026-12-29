@@ -7,7 +7,8 @@ import { addTags, tradeAction, useTradeAccess } from "@/lib/tradeActions"
 import { filledOrders, isEntry, type Trade } from "@/lib/trades"
 import { useLive } from "@/stores/live"
 
-// force entry: a new trade, or (with trade) an add to an open one where nfi bots get a grind level picker
+// force entry: a new trade, or (with trade) an add to an open one where nfi bots get a grind level picker. which of the
+// two is fixed when the form opens: the trade closing meanwhile must not turn an add into a new trade
 const props = defineProps<{ bot?: string | null; pair?: string; trade?: Trade | null }>()
 const emit = defineEmits<{ done: [string]; cancel: [] }>()
 const live = useLive()
@@ -17,7 +18,8 @@ const botName = ref(props.bot ?? tradeBots.value[0] ?? "")
 const { canShort, futures, isLive } = useTradeAccess(botName)
 const botState = computed(() => live.bots[botName.value])
 const isNfi = computed(() => !!botState.value?.is_nfi)
-const adding = computed(() => !!props.trade)
+const addTo = props.trade?.trade_id
+const adding = addTo != null
 
 const pair = ref(props.trade?.pair ?? props.pair ?? "")
 const side = ref<"long" | "short">(props.trade?.is_short ? "short" : "long")
@@ -28,7 +30,7 @@ const ordertype = ref<"" | "market" | "limit">("")
 const price = ref<number | null>(null)
 const now = ref<number | null>(null)  // live exchange price, from the price box
 const step = ref<"form" | "check">("form")
-watch(canShort, (allowed) => { if (!allowed && !adding.value) side.value = "long" })
+watch(canShort, (allowed) => { if (!allowed && !adding) side.value = "long" })
 
 const whitelist = computed(() => (botState.value?.whitelist?.whitelist ?? []) as string[])
 const tags = computed(() => addTags(side.value === "short", isNfi.value))
@@ -44,30 +46,30 @@ const firstStake = computed(() => {
 const coin = computed(() => pair.value.split("/")[0])
 const level = computed(() => tags.value.find(([key]) => key === tag.value)?.[1] ?? tag.value)
 const lines = computed(() => [
-  `${adding.value ? "add to" : "open"} ${side.value} ${pair.value} on ${botName.value}`,
-  `tag ${tag.value}${adding.value && isNfi.value ? ` (${level.value})` : ""}`,
+  `${adding ? "add to" : "open"} ${side.value} ${pair.value}${adding ? ` (#${addTo})` : ""} on ${botName.value}`,
+  `tag ${tag.value}${adding && isNfi.value ? ` (${level.value})` : ""}`,
   `stake ${stake.value ? money(stake.value) : "bot default"}${stake.value && lev.value ? ` × ${lev.value}x = ${money(stake.value * lev.value)} position` : ""}`,
   `order ${ordertype.value || `${orderDefault.value} (bot default)`}${price.value ? ` at ${price.value}` : ""}${now.value ? ` · now ${+now.value.toPrecision(6)}` : ""}`,
   ...(stake.value && (price.value || now.value) ? [`about ${+((stake.value * (lev.value || 1)) / (price.value || now.value!)).toPrecision(6)} ${coin.value}`] : []),
 ])
 const warn = computed(() => {
-  if (adding.value && isNfi.value && tag.value !== "force_entry")
+  if (adding && isNfi.value && tag.value !== "force_entry")
     return `NFI counts this as ${level.value}: it uses one of that level's entries and NFI sells it at that level's target.`
-  if (!adding.value && isNfi.value && tag.value === "force_entry")
+  if (!adding && isNfi.value && tag.value === "force_entry")
     return "force_entry skips all of NFI's entry checks. An NFI tag number instead goes through its checks and runs in that mode."
   return ""
 })
 // adds need a stake: left blank, freqtrade would add a whole new trade's stake
-const ready = computed(() => !!botName.value && pair.value.includes("/") && (adding.value ? (stake.value ?? 0) > 0 : stake.value == null || stake.value > 0))
+const ready = computed(() => !!botName.value && pair.value.includes("/") && (adding ? (stake.value ?? 0) > 0 : stake.value == null || stake.value > 0))
 
 async function send(confirm: string) {
   const body = {
-    pair: pair.value, side: side.value, entry_tag: tag.value.trim() || "force_entry", confirm,
-    stakeamount: stake.value || null, leverage: adding.value ? null : leverage.value || null,
+    tradeid: addTo ?? null, pair: pair.value, side: side.value, entry_tag: tag.value.trim() || "force_entry", confirm,
+    stakeamount: stake.value || null, leverage: adding ? null : leverage.value || null,
     ordertype: ordertype.value || null, price: price.value || null,
   }
   const result = await tradeAction(botName.value, "enter", body)
-  if (result.ok) emit("done", `${adding.value ? "add" : "entry"} sent for ${pair.value}; the bot shows it within a few seconds`)
+  if (result.ok) emit("done", `${adding ? "add" : "entry"} sent for ${pair.value}; the bot shows it within a few seconds`)
   return result
 }
 const inp = "mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 text-ink num"

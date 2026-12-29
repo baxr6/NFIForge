@@ -16,13 +16,17 @@ export function useTradeAccess(bot: Ref<string | null | undefined>) {
   return { canTrade, isLive, canShort, canAdd, futures }
 }
 
-export async function tradeAction(bot: string, action: "enter" | "exit" | "cancel" | "reload" | "delete" | "control" | "lock" | "unlock" | "blacklist", body: object) {
+// unsure: no answer, or the server gave up without saying why, so it may have gone through all the same
+export type Answer = { ok: boolean; error: string; unsure?: boolean }
+export async function tradeAction(bot: string, action: "enter" | "exit" | "cancel" | "reload" | "delete" | "control" | "lock" | "unlock" | "blacklist", body: object): Promise<Answer> {
   const response = await fetch(`/api/trade/${encodeURIComponent(bot)}/${action}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   }).catch(() => null)
-  if (!response) return { ok: false, error: "NFIForge isn't reachable" }
-  const result = await response.json().catch(() => ({}))
-  return { ok: response.ok, error: response.ok ? "" : String(result.detail ?? response.statusText) }
+  if (response?.ok) return { ok: true, error: "" }
+  const detail = (await response?.json().catch(() => null))?.detail
+  const error = typeof detail === "string" ? detail : ""
+  const unsure = !response || response.status === 504 || (response.status >= 500 && !error)
+  return { ok: false, unsure, error: error || (unsure ? "no answer from NFIForge, it may have gone through: check the bot before sending again" : `refused (${response.status})`) }
 }
 
 // nfi v4 grind levels for an add: the tag goes on the order, nfi then counts it in that level and sells it at

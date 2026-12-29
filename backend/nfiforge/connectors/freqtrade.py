@@ -100,6 +100,10 @@ WS_EVENTS = [
 ]
 
 
+# a trade action waits for the bot's current loop, then the exchange; under a proxy's usual 60 s
+ACT_TIMEOUT = httpx.Timeout(45, connect=10)
+
+
 class AuthError(Exception):
   pass
 
@@ -171,7 +175,7 @@ class FreqtradeClient:
   async def act(self, method: str, path: str, payload: dict[str, Any] | list[Any] | None = None) -> Any:
     if not self.access_token:
       await self.login()
-    async with httpx.AsyncClient(base_url=self.bot.url + API, timeout=self._http.timeout) as http:
+    async with httpx.AsyncClient(base_url=self.bot.url + API, timeout=ACT_TIMEOUT) as http:
       for attempt in range(2):
         response = await http.request(
           method, path, headers={"Authorization": f"Bearer {self.access_token}"}, json=payload
@@ -323,13 +327,14 @@ class BotConnector:
     # one failed request (a dropped connection, one endpoint erroring) isn't the bot down: disconnected only when
     # nothing has answered for 15 s
     self._err_path = path
-    down = time.time() - self._last_ok > 15
-    if self.state["error"] != error or (down and self.state["connected"]):
-      self.state.update(connected=self.state["connected"] and not down, error=error)
+    lost = self.state["connected"] and time.time() - self._last_ok > 15
+    if self.state["error"] is None or lost:  # once per outage: every endpoint fails with its own text
+      log.warning("%s", error)
+    if self.state["error"] != error or lost:
+      self.state.update(connected=self.state["connected"] and not lost, error=error)
       self.publish(
         {"type": "state_diff", "bot": self.bot.name, "data": {"connected": self.state["connected"], "error": error}}
       )
-      log.warning("%s", error)
 
   # ---------------------------------------------------------------------------
   # REST
@@ -337,17 +342,22 @@ class BotConnector:
   async def _bootstrap(self) -> None:
     config = await self.client.get("/show_config")
     version = await self.client.get("/version")
-    strategy = config.get("strategy") or ""
-    self._set("config", config_view(config))
     self._set("version", version.get("version"))
-    self._set("is_nfi", "nostalgiaforinfinity" in strategy.lower())
+    self._set("config", self._config(config))
     self._last_ok = time.time()
     self.state.update(connected=True, error=None)
     self.publish({"type": "state_diff", "bot": self.bot.name, "data": {"connected": True, "error": None}})
 
+  def _config(self, config: dict[str, Any]) -> dict[str, Any]:
+    # every minute: the bot may be back from a restart on a newer freqtrade or another strategy
+    if config.get("version"):
+      self._set("version", config["version"])
+    self._set("is_nfi", "nostalgiaforinfinity" in (config.get("strategy") or "").lower())
+    return config_view(config)
+
   # after a bot control action: show running / paused / stopped now, not at the next config poll
   async def refresh_config(self) -> None:
-    self._set("config", config_view(await self.client.get("/show_config")))
+    self._set("config", self._config(await self.client.get("/show_config")))
 
   # after a lock / blacklist edit: show it now, not at the next poll
   async def refresh(self, key: str, path: str) -> None:
@@ -372,12 +382,11 @@ class BotConnector:
       ("balance", "/balance", self.poll.balance),
       ("profit", "/profit", self.poll.profit),
       ("whitelist", "/whitelist", self.poll.whitelist),
-      ("config", "/show_config", 60, config_view),  # state (running / stopped) and config can change
+      ("config", "/show_config", 60, self._config),  # state (running / stopped) and config can change
       ("locks", "/locks", 60),
       ("blacklist", "/blacklist", 300),
+      ("custom_data", "/trades/open/custom-data", self.poll.custom_data),
     ]
-    if self.state["is_nfi"]:
-      jobs.append(("custom_data", "/trades/open/custom-data", self.poll.custom_data))
     loops = [self._poll_loop(*j) for j in jobs]
     loops += [self._history_loop(), self._pulse_loop(), self._prices_loop(), self._logs_loop()]
     if self.store:
@@ -390,6 +399,9 @@ class BotConnector:
 
   async def _poll_loop(self, key: str, path: str, every: float, shape: Callable[[Any], Any] | None = None) -> None:
     while not self._stopping:
+      if key == "custom_data" and not self.state["is_nfi"]:  # nfi's grinds; the strategy can change
+        await asyncio.sleep(every)
+        continue
       try:
         response = await self.client.get(path)
         self._set(key, shape(response) if shape else response)
@@ -476,9 +488,14 @@ class BotConnector:
     while not self._stopping:
       await asyncio.sleep(60)
       balance, status = self.state["balance"], self.state["status"]
-      if balance and status is not None and self.store:
-        open_pnl = sum(trade.get("profit_abs") or 0 for trade in status)
-        await asyncio.to_thread(self.store.add_equity, self.bot.name, wallet_of(balance) or 0, open_pnl)
+      wallet = wallet_of(balance) if balance else None
+      if wallet is None or status is None or not self.store:
+        continue
+      open_pnl = sum(trade.get("profit_abs") or 0 for trade in status)
+      try:
+        await asyncio.to_thread(self.store.add_equity, self.bot.name, wallet, open_pnl)
+      except Exception as e:  # a full disk or a locked database skips a minute; it used to end the task for good
+        log.warning("%s: equity not saved: %s", self.bot.name, e)
 
   async def _logs_loop(self) -> None:
     # read freqtrade's last-1000-lines buffer every few seconds and keep what's new: the newest 100 lines, and the
@@ -534,8 +551,11 @@ class BotConnector:
         except Exception as e:
           log.debug("%s: radar %s failed: %s", self.bot.name, pair, e)
       if whitelist:
-        self.radar.prune(whitelist, time.time())
         first = False
+        try:
+          self.radar.prune(whitelist, time.time())
+        except Exception as e:
+          log.warning("%s: radar not saved: %s", self.bot.name, e)
       now = time.time()
       await asyncio.sleep(
         (now // seconds + 1) * seconds + 30 - now if whitelist else 3
@@ -700,6 +720,7 @@ class BotConnector:
           backoff = 2.0
           async for raw in websocket:
             self._on_ws_message(json.loads(raw))
+        raise ConnectionResetError("closed by the bot")  # a normal close (1000 / 1001) just ends the loop above
       except asyncio.CancelledError:
         raise
       except Exception as e:

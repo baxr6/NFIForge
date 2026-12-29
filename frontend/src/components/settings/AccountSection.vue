@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref } from "vue"
+import { current as subscription } from "@/lib/push"
 import { useAuth } from "@/stores/auth"
 
-// your own account: change password (signs out your other devices), sign out everywhere
+// your own account: change password (signs out your other devices, their phone alerts too), sign out everywhere
 const auth = useAuth()
 const current = ref("")
 const fresh = ref("")
@@ -10,7 +11,8 @@ const msg = ref("")
 const ok = ref(false)
 
 async function change() {
-  const result = await auth.post("/api/auth/password", { current: current.value, new: fresh.value })
+  const device = await subscription().catch(() => null)
+  const result = await auth.post("/api/auth/password", { current: current.value, new: fresh.value, push: device?.endpoint })
   ok.value = result.ok
   msg.value = result.ok ? "password changed, other devices signed out" : result.error
   if (result.ok) current.value = fresh.value = ""

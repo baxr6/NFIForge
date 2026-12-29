@@ -1,4 +1,5 @@
-import { defineAsyncComponent, type Component } from "vue"
+import type { Component } from "vue"
+import { lazy } from "@/lib/update"
 
 // every panel in the app, so any page can show any of them. a page has a default layout; the user can add any
 // other panel to it from the grid's edit bar. panels get their data from shared stores (trading data is provided
@@ -21,8 +22,6 @@ export type PanelSpec = {
 export type Item = { i: string; x: number; y: number; w: number; h: number }
 
 export const COLS = 24
-
-const lazy = (load: () => Promise<{ default: Component }>) => defineAsyncComponent(load)
 
 const MONEY = lazy(() => import("@/components/panels/cards/MoneyCardPanel.vue"))
 const STATUS = lazy(() => import("@/components/panels/cards/StatusCardPanel.vue"))

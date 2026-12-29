@@ -44,7 +44,7 @@ def checks(state: dict[str, Any], logs_debug: bool, logs_missed: bool, ft_latest
   else:
     out.append(_check("state", "ok", "Bot is running"))
   last = (state.get("health") or {}).get("last_process_ts")
-  if last:
+  if last and run_state != "stopped":  # stopped on purpose: the loop stands still
     age = now - last
     level = "bad" if age > 600 else "warn" if age > 120 else "ok"
     out.append(_check("loop", level, f"Last bot loop {age:.0f} s ago", "the bot may be stuck" if level != "ok" else ""))

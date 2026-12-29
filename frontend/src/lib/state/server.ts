@@ -17,8 +17,10 @@ const state = once(() => {
   const range = ref(24)
   const hist = ref<Hist | null>(null)
   async function load() {
-    const response = await fetch(`/api/server/history?hours=${range.value}`).catch(() => null)
-    if (response?.ok) hist.value = await response.json()
+    const hours = range.value
+    const response = await fetch(`/api/server/history?hours=${hours}`).catch(() => null)
+    const body = response?.ok ? await response.json() : null
+    if (body && hours === range.value) hist.value = body  // else another range was picked meanwhile
   }
   watch(range, load)
   const series = (key: string) => (hist.value?.host ?? []).filter((point) => point[key] != null).map((point) => ({ time: Math.floor(point.ts), value: +point[key].toFixed(1) }))

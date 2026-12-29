@@ -21,6 +21,8 @@ class Hub:
 
   def publish(self, msg: dict[str, Any]) -> None:
     for queue in list(self._subs):
-      if queue.full():  # slow client: drop its oldest message rather than block everyone
-        queue.get_nowait()
+      if queue.full():  # slow client: don't block everyone. it gets everything again, since a lost change isn't resent
+        while not queue.empty():
+          queue.get_nowait()
+        queue.put_nowait({"type": "resync"})
       queue.put_nowait(msg)

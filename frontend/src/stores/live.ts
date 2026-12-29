@@ -33,29 +33,44 @@ export const useLive = defineStore("live", () => {
   async function loadNotes() {
     if (!useAuth().can("notifications")) return
     const response = await fetch("/api/notifications?limit=200").catch(() => null)
-    if (response?.ok) { const data = await response.json(); notes.value = data.items; unread.value = data.unread }
+    if (!response?.ok) return
+    const data = await response.json()
+    // the older ones already here stay, unless the newest 200 don't reach back to them
+    const oldest = notes.value.findIndex((note) => note.id === data.items[data.items.length - 1]?.id)
+    notes.value = oldest < 0 ? data.items : [...data.items, ...notes.value.slice(oldest + 1)]
+    unread.value = data.unread
+  }
+  function popup(note: Note) {
+    try { new Notification(note.title, { body: note.detail, tag: `${note.bot}:${note.key}` }) } catch { /* android: only pushes show */ }
   }
   function onNote(note: Note) {
     notes.value = [note, ...notes.value].slice(0, 1000)
     unread.value++
     const alerts = useSettings().s?.alerts
-    if (alerts?.browser && note.kind === "alert" && "Notification" in window && Notification.permission === "granted")
-      new Notification(note.title, { body: note.detail, tag: `${note.bot}:${note.key}` })
+    if (alerts?.browser && note.kind === "alert" && "Notification" in window && Notification.permission === "granted") popup(note)
   }
   let socket: WebSocket | null = null
-  let retry = 1000
+  let retry = 1000, timer = 0, heard = 0
 
   function connect() {
+    clearTimeout(timer)
     const proto = location.protocol === "https:" ? "wss" : "ws"
-    socket = new WebSocket(`${proto}://${location.host}/ws`)
-    socket.onopen = () => { online.value = true; retry = 1000; loadNotes() }
-    socket.onclose = (event) => {
+    const mine = socket = new WebSocket(`${proto}://${location.host}/ws`)
+    heard = Date.now() + 120000  // the first answer is everything at once: more time on a slow link
+    // settings too: changed on another device while this one was away, the next edit here would undo them
+    mine.onopen = () => { online.value = true; retry = 1000; loadNotes(); useSettings().load() }
+    mine.onclose = async () => {
+      if (mine !== socket) return  // replaced by check()
       online.value = false
-      if (event.code === 4403) return  // a percent-only account: no live state
-      setTimeout(connect, retry)
+      timer = window.setTimeout(connect, retry)
       retry = Math.min(retry * 2, 30000)
+      // signed out elsewhere or percent-only now: App.vue shows that page instead of old numbers
+      const auth = useAuth()
+      await auth.status()
+      if (!auth.user || auth.percent) { clearTimeout(timer); socket = null }
     }
-    socket.onmessage = (message) => {
+    mine.onmessage = (message) => {
+      heard = Date.now()
       const msg = JSON.parse(message.data)
       if (msg.type === "snapshot") { bots.value = msg.data; events.value = msg.events ?? {} }
       else if (msg.type === "settings") useSettings().adopt(msg.data)
@@ -72,6 +87,17 @@ export const useLive = defineStore("live", () => {
       }
     }
   }
+  // the server says something at least every 20 s: a minute of silence is a dead connection the browser hasn't noticed
+  // (a phone woken up, another network), which would leave old numbers on screen
+  function check() {
+    if (!socket || Date.now() - heard < 60000) return
+    online.value = false
+    const dead = socket
+    connect()
+    dead.close()
+  }
+  setInterval(check, 10000)
+  document.addEventListener("visibilitychange", check)
 
   return { bots, events, online, host, picked, connect, unread, notes, loadNotes }
 })

@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router"
+import { missingFile } from "@/lib/update"
 
 // pages; the ones not built yet show a placeholder. section: a page a viewer may be left
 // without (docs/SHARING.md)
@@ -60,3 +61,4 @@ export const router = createRouter({
     })),
   ],
 })
+router.onError((_, to) => missingFile(to.fullPath))

@@ -13,8 +13,13 @@ export const useNotifications = once(() => {
   const settings = useSettings()
   const utc = computed(() => settings.s?.timezone !== "local")
   const active = ref<Note[]>([])
-  const older = ref<Note[]>([])
-  const more = ref(true)
+  // older pages follow the end of the live list; when that end moves (read again after a long time away) they start
+  // over, else rows between the two would be missing without a sign
+  const older = ref<{ after: number; items: Note[]; more: boolean }>({ after: -1, items: [], more: true })
+  const end = computed(() => live.notes[live.notes.length - 1]?.id ?? 0)
+  const pages = computed(() => (older.value.after === end.value ? older.value : { after: end.value, items: [], more: true }))
+  const all = computed(() => [...live.notes, ...pages.value.items])
+  const more = computed(() => pages.value.more)
 
   async function loadActive() {
     const response = await fetch("/api/notifications?limit=1").catch(() => null)
@@ -24,18 +29,17 @@ export const useNotifications = once(() => {
   watch(() => live.notes[0]?.id, loadActive, { immediate: true })
 
   async function loadMore() {
-    const all = [...live.notes, ...older.value]
-    const response = await fetch(`/api/notifications?limit=200&before=${all[all.length - 1]?.id ?? 0}`).catch(() => null)
+    const { after, items } = pages.value
+    const response = await fetch(`/api/notifications?limit=200&before=${all.value[all.value.length - 1]?.id ?? 0}`).catch(() => null)
     if (!response?.ok) return
-    const items = (await response.json()).items as Note[]
-    older.value.push(...items)
-    more.value = items.length === 200
+    const page = (await response.json()).items as Note[]
+    older.value = { after, items: [...items, ...page], more: page.length === 200 }
   }
 
   const kind = ref<"" | "alert" | "trade" | "action" | "signal">("")
   const bot = ref("")
-  const bots = computed(() => [...new Set([...live.notes, ...older.value].map((note) => note.bot))])
-  const shown = computed(() => [...live.notes, ...older.value].filter((note) => (!kind.value || note.kind === kind.value) && (!bot.value || note.bot === bot.value)))
+  const bots = computed(() => [...new Set(all.value.map((note) => note.bot))])
+  const shown = computed(() => all.value.filter((note) => (!kind.value || note.kind === kind.value) && (!bot.value || note.bot === bot.value)))
   const when = (ts: number) => new Date(ts * 1000).toLocaleString("en-GB", { timeZone: utc.value ? "UTC" : undefined, hour12: false, dateStyle: "short", timeStyle: "medium" })
   const pairOf = (note: Note) => /([A-Z0-9]{2,20}\/[A-Z]{3,5}(?::[A-Z]{3,5})?)/.exec(note.title)?.[1]
   return { live, active, loadActive, more, loadMore, kind, bot, bots, shown, when, pairOf }

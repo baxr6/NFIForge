@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { features } from "@/lib/features"
-import { computed, defineAsyncComponent, onMounted, ref } from "vue"
+import { computed, onMounted, ref } from "vue"
+import { lazy } from "@/lib/update"
 import { useAuth } from "@/stores/auth"
 import { useLive } from "@/stores/live"
 
-const PublicDashboard = defineAsyncComponent(() => import("./PublicDashboard.vue"))
+const PublicDashboard = lazy(() => import("./PublicDashboard.vue"))
 
 // admins: share links. anyone with a link sees the chosen bots' results in percent only, without an account
 const auth = useAuth()

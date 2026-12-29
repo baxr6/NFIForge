@@ -20,7 +20,7 @@ export async function pushState(): Promise<PushState> {
   if (ios && !standalone()) return "needs-home-screen"
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return "unsupported"
   if (Notification.permission === "denied") return "blocked"
-  return (await current()) ? "on" : "off"
+  return (await resend()) ? "on" : "off"
 }
 
 function key(b64: string): Uint8Array<ArrayBuffer> {
@@ -30,6 +30,13 @@ function key(b64: string): Uint8Array<ArrayBuffer> {
 
 const post = (path: string, body: object) =>
   fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+
+// signing this device out from another one (new password, sign out everywhere) drops its alerts on the server only:
+// send them again after a sign-in, else the switch says on and nothing comes
+export async function resend(): Promise<boolean> {
+  const sub = await current().catch(() => null)
+  return !!sub && !!(await post("/api/push/subscribe", sub.toJSON()).catch(() => null))?.ok
+}
 
 // returns an error message, or "" when on
 export async function enable(): Promise<string> {

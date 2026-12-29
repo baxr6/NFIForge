@@ -22,7 +22,9 @@ export const useHistoryPage = once(() => {
   }))
   const shown = computed(() => {
     const filters = f.value
-    const from = filters.from ? Date.parse(filters.from) : 0, to = filters.to ? Date.parse(filters.to) + 86400000 : Infinity
+    // whole days in the time zone the table shows
+    const at = (day: string, time: string) => Date.parse(`${day}T${time}${utc.value ? "Z" : ""}`)
+    const from = filters.from ? at(filters.from, "00:00") : 0, to = filters.to ? at(filters.to, "24:00") : Infinity
     return all.value.filter((trade) =>
       (!filters.bot || trade._bot === filters.bot) &&
       (!filters.pair || trade.pair.toLowerCase().includes(filters.pair.toLowerCase())) &&

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -105,6 +106,9 @@ NOT_YET = [
 # what the worker's engine is always given: probes need freqtrade; the book is nfiforge's own (worker.book), from
 # the bots it is connected to, not btcgate's bot configs
 OFF = {"book": {"enabled": False}, "probes": {"enabled": False}}
+# first start: the ledger on, nothing that needs other bots. new installs watch the bots' coins: full (~150 coins) keeps
+# a core busy, too much for a small vps
+FIRST_SETTINGS = {"coins": "bots", "ledger": {"test_signals": True}} | OFF
 ALERT_TYPES = [
   ("forced_dump", "Forced dump", "a drop made by forced exits, tends to snap back within the hour"),
   ("forced_squeeze", "Forced squeeze", "a rise made by forced short exits, tends to fade within the hour"),
@@ -243,7 +247,8 @@ def view(folder: Path) -> dict:
 
 
 def save(folder: Path, change: Change) -> None:
-  settings = _read(folder / "btcgate.json")
+  # before the worker's first start there is no file yet
+  settings = _read(folder / "btcgate.json") if (folder / "btcgate.json").exists() else copy.deepcopy(FIRST_SETTINGS)
   for key, enabled in change.switches.items():
     section, name = key.split(".")
     settings.setdefault(section, {})[name] = enabled

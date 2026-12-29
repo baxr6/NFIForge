@@ -58,9 +58,12 @@ def main() -> None:
   except ConfigError as e:
     sys.exit(str(e))
   logging.basicConfig(level=args.log_level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+  if args.log_level.lower() != "debug":  # a line for every request to every bot: 650,000 a day with four bots
+    logging.getLogger("httpx").setLevel(logging.WARNING)
   encrypt_inline_passwords(args.config)
   try:
     config = load_config(args.config)
+    app = None if args.cmd else create_app(config)
   except ConfigError as e:
     print(f"NFIForge cannot start:\n{e}", file=sys.stderr)
     sys.exit(2)
@@ -81,7 +84,7 @@ def main() -> None:
         f"NFIForge cannot listen on {host}:{config.port}: {e.strerror} (another program, or NFIForge already running?)"
       )
     socks.append(sock)
-  server = uvicorn.Server(uvicorn.Config(create_app(config), log_level=args.log_level, workers=1))
+  server = uvicorn.Server(uvicorn.Config(app, log_level=args.log_level, workers=1))
   logging.getLogger("uvicorn.access").addFilter(share.HideCodes())
   server.run(sockets=socks)
   if not server.started:

@@ -21,7 +21,7 @@ const controlling = ref(false)
     <button v-if="canTrade" class="absolute top-2 right-2 text-[11px] px-2 py-0.5 rounded border border-line text-dim hover:text-ink bg-raised" @click="controlling = true">control</button>
     <Drawer v-if="controlling && trading.bot" @close="controlling = false">
       <div class="text-lg font-semibold mb-3">Bot control · {{ trading.bot.name }}</div>
-      <BotControl :bot="trading.bot.name" />
+      <BotControl :key="trading.bot.name" :bot="trading.bot.name" />
     </Drawer>
   </div>
   <StatusCard v-else-if="props.card === 'exchange'" class="h-full" title="Exchange" :value="trading.bot?.latency_ms != null ? `API ${Math.round(trading.bot.latency_ms)} ms` : '–'" detail="round trip to the bot" :level="trading.apiLevel" />

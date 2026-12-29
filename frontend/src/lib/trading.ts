@@ -63,10 +63,11 @@ export function createTradingData(picked: Ref<string | null>) {
   const eqHist = ref<{ time: number; value: number }[]>([])
   const eqOpen = ref<{ time: number; open: number }[]>([])
   async function loadEquity() {
-    if (!picked.value) return
-    const response = await fetch(`/api/bots/${encodeURIComponent(picked.value)}/equity?hours=24`)
-    if (!response.ok) return
-    const rows = await response.json()
+    const name = picked.value
+    if (!name) return
+    const response = await fetch(`/api/bots/${encodeURIComponent(name)}/equity?hours=24`).catch(() => null)
+    const rows = response?.ok ? await response.json() : null
+    if (!rows || name !== picked.value) return  // or another bot by now
     eqHist.value = rows.map((point: any) => ({ time: Math.floor(point.ts), value: +point.equity.toFixed(2) }))
     eqOpen.value = rows.map((point: any) => ({ time: point.ts, open: point.open_pnl }))
   }
@@ -75,7 +76,7 @@ export function createTradingData(picked: Ref<string | null>) {
     const last = eqHist.value[eqHist.value.length - 1]
     return last ? new Date(last.time * 1000).toLocaleString("en-GB", { timeZone: utc.value ? "UTC" : undefined, hour12: false, dateStyle: "short", timeStyle: "short" }) : null
   })
-  watch(picked, loadEquity)
+  watch(picked, () => { eqHist.value = []; eqOpen.value = []; loadEquity() })
 
   // regular 5 min grid (lightweight-charts spaces points by index, so gaps must be filled):
   // realised so far + open p&l from the minute snapshots; the live bucket uses the current open p&l
@@ -114,7 +115,7 @@ export function createTradingData(picked: Ref<string | null>) {
   })
   const botCard = computed(() => {
     const state = bot.value?.config?.state ?? "unknown"
-    const stale = lastLoopAge.value != null && lastLoopAge.value > 60
+    const stale = state !== "stopped" && lastLoopAge.value != null && lastLoopAge.value > 60  // stopped on purpose: no loop
     // slots used: open trades / max_open_trades (-1 or unset = no limit, count only)
     const max = Number(bot.value?.config?.max_open_trades)
     const slots = max > 0 ? `${open.value.length}/${max}` : `${open.value.length} open`

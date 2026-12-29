@@ -75,8 +75,9 @@ class Exchanges:
   def __init__(self) -> None:
     self.clients: dict[tuple[str, str], object] = {}
     self.loaded: dict[tuple[str, str], asyncio.Lock] = {}
+    self.read_at: dict[tuple[str, str], float] = {}  # when the market list was last read again for a new coin
 
-  async def get(self, exchange: str, market: str):
+  async def get(self, exchange: str, market: str, symbol: str):
     client_key = (exchange, market)
     if client_key not in self.clients:
       self.clients[client_key] = sources.make_exchange(exchange, market)
@@ -85,6 +86,10 @@ class Exchanges:
     async with self.loaded[client_key]:
       if not client.markets:
         await client.load_markets()
+      # a coin listed after the start: read the list again, at most every 10 min
+      if symbol not in client.markets and time.time() - self.read_at.get(client_key, 0) > 600:
+        self.read_at[client_key] = time.time()
+        await client.load_markets(True)
     return client
 
   async def close(self) -> None:
@@ -120,7 +125,7 @@ class Pair:
     await asyncio.gather(*self.tasks, return_exceptions=True)
 
   async def _setup(self) -> tuple[object, dict, dict, float]:
-    client = await self.w.exchanges.get(self.exchange, self.market)
+    client = await self.w.exchanges.get(self.exchange, self.market, self.symbol)
     market_info = client.market(self.symbol)
     contract = float(market_info.get("contractSize") or 1.0)
     row = self.w.db.symbol(self.exchange, self.market, self.symbol)
@@ -437,9 +442,8 @@ class Pair:
       day = end - sources.DAY
       while day >= start - start % sources.DAY:
         url = book.binance_depth_url(market_info["id"], day)
-        if url not in self.missing and not await asyncio.to_thread(
-          self.w.db.has_imb, symbol_id, day, day + sources.DAY
-        ):
+        waiting = time.time() - self.missing.get(url, 0) < RETRY_MISSING
+        if not waiting and not await asyncio.to_thread(self.w.db.has_imb, symbol_id, day, day + sources.DAY):
           self.status["fill"] = f"book bands {time.strftime('%Y-%m-%d', time.gmtime(day / 1000))}"
           await self._book_file(url, lambda path: self._write_bands(symbol_id, path))
         day -= sources.DAY
@@ -459,7 +463,7 @@ class Pair:
         )
         replay = book.replay_bybit if exchange_id == "bybit" else book.replay_gate
         for url in urls:
-          if url in self.missing and time.time() - self.missing[url] < RETRY_MISSING:
+          if time.time() - self.missing.get(url, 0) < RETRY_MISSING:
             continue
           if await self._book_file(
             url,
@@ -567,6 +571,7 @@ class Worker:
 
   async def _status(self) -> None:
     last_n: dict[str, int] = {}
+    failing = False
     while True:
       pairs = []
       for pair_key, pair in self.pairs.items():
@@ -575,8 +580,14 @@ class Worker:
         pairs.append(pair.status | {"key": pair_key, "trades_s": round(rate, 1)})
       out = {"ts": time.time(), "started": self.started, "pairs": pairs, "settings": self.settings}
       tmp_path = self.folder / ".status.json.tmp"
-      tmp_path.write_text(json.dumps(out))
-      os.replace(tmp_path, self.folder / "status.json")
+      try:
+        tmp_path.write_text(json.dumps(out))
+        os.replace(tmp_path, self.folder / "status.json")
+        failing = False
+      except OSError as e:  # a full disk skips a round; it used to end the task, and the page kept its last status
+        if not failing:
+          log.warning(f"status not written: {e}")
+        failing = True
       await asyncio.sleep(5)
 
   async def _prune(self) -> None:

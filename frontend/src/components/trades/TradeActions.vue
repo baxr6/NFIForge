@@ -50,9 +50,11 @@ const grindOpen = computed(() => isNfi.value && filledOrders(shownTrade.value).s
 function choose(option: Pick) { pick.value = pick.value === option ? "" : option; sent.value = ""; exitStep.value = "form"; part.value = 100; grind.value = ""; price.value = null; ordertype.value = "" }
 function done(msg: string) { pick.value = ""; sent.value = msg }
 
+const target = computed(() => `trade #${shownTrade.value.trade_id} ${shownTrade.value.pair} on ${props.bot}`)
 const exitLines = computed(() => [
+  target.value,
   picked.value ? `exit ${picked.value.level} of ${shownTrade.value.pair}: ${+amount.value.toPrecision(6)} of ${+(shownTrade.value.amount ?? 0).toPrecision(6)} ${coin.value}, bought at ${+picked.value.price.toPrecision(6)}`
-    : part.value >= 100 ? `exit all of ${shownTrade.value.pair} (#${shownTrade.value.trade_id})` : `exit ${part.value}% of ${shownTrade.value.pair}: ${+amount.value.toPrecision(6)} of ${+(shownTrade.value.amount ?? 0).toPrecision(6)} ${coin.value}`,
+    : part.value >= 100 ? `exit all of ${shownTrade.value.pair}` : `exit ${part.value}% of ${shownTrade.value.pair}: ${+amount.value.toPrecision(6)} of ${+(shownTrade.value.amount ?? 0).toPrecision(6)} ${coin.value}`,
   `worth about ${money(amount.value * (now.value ?? shownTrade.value.current_rate ?? 0))} at ${+(now.value ?? shownTrade.value.current_rate ?? 0).toPrecision(6)}`,
   `order ${ordertype.value || `${orderDefault.value} (bot default)`}${price.value ? ` at ${price.value}` : ""}`,
 ])
@@ -129,6 +131,6 @@ const inp = "mt-1 w-full rounded-md bg-raised border border-line px-2 py-1.5 tex
       <ConfirmStep v-else :lines="exitLines" :live="isLive" :coin="coin" :warn="exitWarn" :send="sendExit" @cancel="exitStep = 'form'" />
     </template>
 
-    <ConfirmStep v-else-if="pick" :lines="simple.lines" :live="isLive" :coin="coin" :warn="simple.warn" :send="sendSimple" @cancel="pick = ''" />
+    <ConfirmStep v-else-if="pick" :lines="[target, ...simple.lines]" :live="isLive" :coin="coin" :warn="simple.warn" :send="sendSimple" @cancel="pick = ''" />
   </div>
 </template>

@@ -25,6 +25,7 @@ def pick_timeframe(span_s: float) -> tuple[str, int]:
 class CandleSource:
   def __init__(self, cache_size: int = 64) -> None:
     self._ex: dict[tuple[str, str], ccxt.Exchange] = {}
+    self._reloaded: dict[str, float] = {}  # exchange id + market type -> when its market list was last read again
     self._cache: OrderedDict[tuple, list] = OrderedDict()
     self._size = cache_size
     self._tickers: dict[tuple, dict] = {}
@@ -38,6 +39,18 @@ class CandleSource:
         raise ValueError(f"ccxt has no exchange called {name}")
       self._ex[key] = cls({"enableRateLimit": True, "options": {"defaultType": key[1]}})
     return self._ex[key]
+
+  async def _ask(self, name: str, futures: bool, method: str, pair: str, *args, **kwargs):
+    # ccxt reads the market list once: a coin listed since then needs it read again (at most every 10 min)
+    exchange, key = self._exchange(name, futures), f"{name} {futures}"
+    try:
+      return await getattr(exchange, method)(pair, *args, **kwargs)
+    except ccxt.BadSymbol:
+      if time.time() - self._reloaded.get(key, 0) < 600:
+        raise
+      self._reloaded[key] = time.time()
+      await exchange.load_markets(True)
+      return await getattr(exchange, method)(pair, *args, **kwargs)
 
   async def close(self) -> None:
     await asyncio.gather(*(e.close() for e in self._ex.values()), return_exceptions=True)
@@ -61,18 +74,18 @@ class CandleSource:
       self._cache.move_to_end(key)
       return {"timeframe": timeframe, "candles": self._cache[key], "clipped": clipped}
     async with self._lock:  # one fetch at a time keeps us well inside exchange rate limits
-      out = await self._range(self._exchange(exchange, futures), pair, timeframe, seconds, start, end)
+      out = await self._range(exchange, futures, pair, timeframe, seconds, start, end)
     self._cache[key] = out
     if len(self._cache) > self._size:
       self._cache.popitem(last=False)
     return {"timeframe": timeframe, "candles": out, "clipped": clipped}
 
   async def _range(
-    self, exchange: ccxt.Exchange, pair: str, timeframe: str, seconds: int, start: float, end: float
+    self, exchange: str, futures: bool, pair: str, timeframe: str, seconds: int, start: float, end: float
   ) -> list:
     since, out = int(start * 1000), []
     while since < end * 1000:
-      batch = await exchange.fetch_ohlcv(pair, timeframe, since=since, limit=1000)
+      batch = await self._ask(exchange, futures, "fetch_ohlcv", pair, timeframe, since=since, limit=1000)
       if not batch:
         break
       out += [candle for candle in batch if candle[0] <= end * 1000]
@@ -93,7 +106,7 @@ class CandleSource:
       return (
         timeframe,
         seconds,
-        await self._range(self._exchange(exchange, futures), pair, timeframe, seconds, start // seconds * seconds, end),
+        await self._range(exchange, futures, pair, timeframe, seconds, start // seconds * seconds, end),
       )
 
   async def latest(self, exchange: str, futures: bool, pair: str, timeframe: str, limit: int) -> dict:
@@ -103,7 +116,7 @@ class CandleSource:
       self._cache.move_to_end(key)
       return {"timeframe": timeframe, "candles": self._cache[key]}
     async with self._lock:
-      out = await self._exchange(exchange, futures).fetch_ohlcv(pair, timeframe, limit=limit)
+      out = await self._ask(exchange, futures, "fetch_ohlcv", pair, timeframe, limit=limit)
     self._cache[key] = out
     if len(self._cache) > self._size:
       self._cache.popitem(last=False)
@@ -115,7 +128,7 @@ class CandleSource:
     key = (exchange, futures, pair, slot)
     if key in self._tickers:
       return self._tickers[key]
-    ticker = await self._exchange(exchange, futures).fetch_ticker(pair)
+    ticker = await self._ask(exchange, futures, "fetch_ticker", pair)
     out = {
       "last": ticker.get("last"),
       "bid": ticker.get("bid"),
