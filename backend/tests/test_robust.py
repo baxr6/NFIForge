@@ -606,7 +606,7 @@ def _github(monkeypatch, wheel=200):
 
   def answer(method, url):
     asked.append(url)
-    code = 403 if "api.github.com" in url else 302 if url.endswith("/latest") else wheel
+    code = 403 if httpx.URL(url).host == "api.github.com" else 302 if url.endswith("/latest") else wheel
     headers = {"location": url.replace("latest", "tag/v99.1.0")} if code == 302 else {}
     return httpx.Response(code, headers=headers, content=b"the wheel", request=httpx.Request(method, url))
 
