@@ -1,7 +1,8 @@
-# newer release check: github's public releases api, at most every 6 hours, quiet on any failure (private repo, offline)
+# newer release check: github's release page, at most every 6 hours, quiet on any failure (private repo, offline)
 
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 import subprocess
@@ -24,19 +25,27 @@ def _ver(version: str) -> tuple[int, ...]:
     return (0,)
 
 
+def newest_tag(repo: str, timeout: float = 8) -> str:
+  # the tag github's "latest release" page leads to. not its api: that takes 60 calls an hour from one internet address,
+  # whatever program makes them, and once they were used up no update went through
+  response = httpx.get(f"https://github.com/{repo}/releases/latest", timeout=timeout)
+  if response.is_error:
+    response.raise_for_status()
+  tag = response.headers.get("location", "").partition("/releases/tag/")[2]
+  if not tag:
+    raise ValueError("no release found")
+  return tag
+
+
 async def latest_release(repo: str) -> dict:
   # a repo's latest github release, asked for every 6 hours; a failed look keeps the last answer, {} when there's none
   # yet (asked again after half an hour)
   fetched_at, data = _cache.get(repo, (0.0, {}))
   if time.time() - fetched_at > (6 * 3600 if data else 1800):
     try:
-      async with httpx.AsyncClient(timeout=8) as client:
-        response = await client.get(
-          f"https://api.github.com/repos/{repo}/releases/latest", headers={"Accept": "application/vnd.github+json"}
-        )
-      if response.status_code == 200:
-        data = response.json()
-    except (httpx.HTTPError, ValueError):  # ValueError: a page that isn't json
+      tag = await asyncio.to_thread(newest_tag, repo)
+      data = {"tag_name": tag, "html_url": f"https://github.com/{repo}/releases/tag/{tag}"}
+    except (httpx.HTTPError, ValueError):
       pass
     _cache[repo] = (time.time(), data)
   return data

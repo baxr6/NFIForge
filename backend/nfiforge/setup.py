@@ -18,7 +18,7 @@ import yaml
 
 from nfiforge import REPO, __version__, vault
 from nfiforge.config import DATA_HOME, AppConfig, load_config
-from nfiforge.updates import newer
+from nfiforge.updates import newer, newest_tag
 
 UNIT = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "systemd" / "user" / "nfiforge.service"
 
@@ -212,29 +212,24 @@ def update() -> None:
   if not pipx:
     sys.exit("pipx not found; install the release's .whl by hand (README, Update)")
   try:
-    response = httpx.get(
-      f"https://api.github.com/repos/{REPO}/releases/latest",
-      headers={"Accept": "application/vnd.github+json"},
-      timeout=15,
-    )
-    response.raise_for_status()
-    release = response.json()
+    tag = newest_tag(REPO, timeout=15)
   except (httpx.HTTPError, ValueError) as e:
     sys.exit(f"can't read the latest release from github: {e}")
-  latest = str(release.get("tag_name", "")).lstrip("v")
+  latest = tag.lstrip("v")
   if not newer(latest, __version__):
     print(f"✓ up to date ({__version__})")
     if sync_btcgate(pipx):
       restart()
     return
-  wheel = next((a for a in release.get("assets", []) if a.get("name", "").endswith(".whl")), None)
-  if not wheel:
-    sys.exit(f"release {latest} has no .whl yet; try again in a few minutes")
+  wheel = f"nfiforge-{latest}-py3-none-any.whl"  # the name release.yml's build gives it
+  url = f"https://github.com/{REPO}/releases/download/{tag}/{wheel}"
   print(f"updating {__version__} -> {latest}")
   with tempfile.TemporaryDirectory() as tmp:
-    path = Path(tmp) / wheel["name"]
+    path = Path(tmp) / wheel
     try:
-      with httpx.stream("GET", wheel["browser_download_url"], follow_redirects=True, timeout=60) as download:
+      with httpx.stream("GET", url, follow_redirects=True, timeout=60) as download:
+        if download.status_code == 404:
+          sys.exit(f"release {latest} has no .whl yet; try again in a few minutes")
         download.raise_for_status()
         with path.open("wb") as f:
           for chunk in download.iter_bytes():
