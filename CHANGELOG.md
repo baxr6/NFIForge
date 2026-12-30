@@ -3,6 +3,10 @@
 Newest first. Versions follow `major.minor.patch`: patch = fixes, minor = new features.
 Update an install with `./install.sh --update`.
 
+## Unreleased
+
+- Updating no longer fails with `403 rate limit exceeded`. GitHub's API takes 60 calls an hour from one internet connection, whichever program makes them, and once they were used up `nfiforge update` and **update now** stopped, and the note about a new version stayed away. NFIForge now reads GitHub's release page, which isn't counted.
+
 ## 1.7.3 (2026-12-30)
 
 - BTCGate 2.40.5: coin locks now end. Before, a delisting or an Upbit warning locked a coin for good, so LTC was still locked by a warning from 2022. A delisting now locks for 14 days, an Upbit warning until Upbit lifts it or for 35 days after its last notice.

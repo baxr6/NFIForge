@@ -5,7 +5,8 @@ import json
 import logging
 import sqlite3
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -582,22 +583,70 @@ async def test_sign_in_limit_holds_for_guesses_sent_at_once(fake, tmp_path):
 
 
 async def test_release_check_keeps_the_last_answer(monkeypatch):
-  # one failed look hid the update button for 6 hours; a page that isn't json broke the health checks
+  # one failed look hid the update button for 6 hours; an odd answer broke the health checks
   from nfiforge import updates
 
-  answers = {"kind": "down"}
+  def down(url, timeout):
+    raise httpx.ConnectError("no route")
 
-  async def get(self, url, headers=None):
-    if answers["kind"] == "down":
-      raise httpx.ConnectError("no route")
-    return httpx.Response(200, text="<html>not json</html>", request=httpx.Request("GET", url))
+  def answer(code, **parts):
+    return lambda url, timeout: httpx.Response(code, request=httpx.Request("GET", url), **parts)
 
-  monkeypatch.setattr(httpx.AsyncClient, "get", get)
-  for kind in ("down", "html"):
-    answers["kind"] = kind
+  no_release = answer(302, headers={"location": "https://github.com/c/d/releases"})
+  for get in (down, answer(429), no_release, answer(200, text="<html>")):
+    monkeypatch.setattr(httpx, "get", get)
     monkeypatch.setattr(updates, "_cache", {"a/b": (time.time() - 7 * 3600, {"tag_name": "v9.9.9"})})
     assert (await updates.latest_release("a/b")).get("tag_name") == "v9.9.9"
     assert await updates.latest_release("c/d") == {}
+
+
+def _github(monkeypatch, wheel=200):
+  # github with its api limit used up: the release page and the downloads still answer
+  asked = []
+
+  def answer(method, url):
+    asked.append(url)
+    code = 403 if "api.github.com" in url else 302 if url.endswith("/latest") else wheel
+    headers = {"location": url.replace("latest", "tag/v99.1.0")} if code == 302 else {}
+    return httpx.Response(code, headers=headers, content=b"the wheel", request=httpx.Request(method, url))
+
+  @contextmanager
+  def stream(method, url, **_):
+    yield answer(method, url)
+
+  monkeypatch.setattr(httpx, "get", lambda url, **_: answer("GET", url))
+  monkeypatch.setattr(httpx, "stream", stream)
+  return asked
+
+
+async def test_update_works_with_the_api_limit_used_up(monkeypatch, capsys):
+  # 403 rate limit exceeded: other programs on the same connection had made the hour's 60 calls, and the button failed
+  from nfiforge import setup, updates
+
+  asked, installed, after = _github(monkeypatch), [], []
+
+  def run(command, **_):
+    installed.append((command[:3], Path(command[3]).name, Path(command[3]).read_bytes()))
+    return SimpleNamespace(returncode=0)
+
+  monkeypatch.setattr(setup.Path, "exists", lambda self: False)
+  monkeypatch.setattr(setup.shutil, "which", lambda name: name)
+  monkeypatch.setattr(setup.subprocess, "run", run)
+  monkeypatch.setattr(setup, "sync_btcgate", lambda pipx: after.append("btcgate"))
+  monkeypatch.setattr(setup, "restart", lambda: after.append("restart"))
+  setup.update()
+  assert installed == [(["pipx", "install", "--force"], "nfiforge-99.1.0-py3-none-any.whl", b"the wheel")]
+  assert after == ["btcgate", "restart"] and "installed 99.1.0" in capsys.readouterr().out
+  assert asked[-1].endswith("/releases/download/v99.1.0/nfiforge-99.1.0-py3-none-any.whl")
+
+  _github(monkeypatch, wheel=404)  # the release is out, its file isn't yet
+  with pytest.raises(SystemExit, match="no .whl yet"):
+    setup.update()
+  assert len(installed) == 1
+
+  monkeypatch.setattr(updates, "_cache", {})
+  found = await updates.check()
+  assert found["newer"] and found["latest"] == "99.1.0" and found["url"].endswith("/NFIForge/releases/tag/v99.1.0")
 
 
 async def test_a_crashed_change_is_in_the_audit_log(fake, tmp_path, monkeypatch):
